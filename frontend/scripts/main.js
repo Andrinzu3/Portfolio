@@ -66,6 +66,89 @@ function initScrollName() {
     update();
 }
 
+// -> Scrollytelling: Bühne bleibt stehen, jedes Projekt entwickelt sich mit dem Scrollen
+//    vom Negativ zum Bild, dann harter Schnitt zum nächsten.
+function initScrolly() {
+    const el = document.querySelector('[data-scrolly]');
+    if (!el || reduceMotion) return; // dann stehen die Projekte einfach untereinander
+    const buehne = el.querySelector('.scrolly__buehne');
+    const szenen = [...el.querySelectorAll('[data-szene]')];
+    const kopfzeile = document.querySelector('.site-header');
+    const seitenfarbe = document.body.style.getPropertyValue('--accent');
+    const n = szenen.length;
+    const klemmen = (x) => Math.max(0, Math.min(1, x));
+    let kopf = 0;
+    let aktiv = -1;
+    let farbe = seitenfarbe;
+    let ticking = false;
+
+    const messen = () => {
+        kopf = kopfzeile ? kopfzeile.offsetHeight : 0;
+        el.style.setProperty('--kopf', kopf + 'px');
+    };
+    const clipSteuern = (szene, soll) => {
+        const v = szene.querySelector('video');
+        if (!v) return;
+        if (soll) {
+            if (!v.src) {
+                v.muted = true;
+                v.src = v.dataset.src;
+                v.addEventListener('playing', () => v.classList.add('laeuft'));
+            }
+            if (v.paused) v.play().catch(() => {});
+        } else {
+            if (!v.paused) v.pause();
+            v.classList.remove('laeuft'); // beim Zurückscrollen wieder das Bild zeigen
+        }
+    };
+
+    const update = () => {
+        ticking = false;
+        const r = el.getBoundingClientRect();
+        const strecke = r.height - buehne.offsetHeight;
+        const pos = Math.min(n - 0.0001, klemmen((kopf - r.top) / strecke) * n);
+        const i = Math.floor(pos);
+        const t = pos - i; // 0 bis 1 innerhalb des Projekts
+        const imBild = r.top < window.innerHeight / 2 && r.bottom > window.innerHeight / 2;
+
+        if (i !== aktiv) {
+            szenen.forEach((s, k) => s.classList.toggle('ist-dran', k === i));
+            aktiv = i;
+        }
+        // Halb entwickelt wäre das Bild nur grau -> diese Stelle wird schnell übersprungen
+        const x = klemmen((t - 0.05) / 0.4);
+        const e = x < 0.5 ? x * 0.5 : 0.75 + (x - 0.5) * 0.5;
+        szenen[i].style.setProperty('--e', e.toFixed(3));
+        szenen[i].style.setProperty('--t', klemmen((t - 0.25) / 0.2).toFixed(3));
+        szenen.forEach((s, k) => clipSteuern(s, k === i && t > 0.45 && imBild));
+
+        // Logo und Navigation nehmen die Farbe des Projekts an
+        const neu = imBild ? szenen[i].style.getPropertyValue('--accent') : seitenfarbe;
+        if (neu !== farbe) {
+            farbe = neu;
+            document.body.style.setProperty('--accent', neu);
+        }
+    };
+    const anfragen = () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+    };
+
+    el.classList.add('scrolly--aktiv');
+    messen();
+    update();
+    window.addEventListener('scroll', anfragen, { passive: true });
+    window.addEventListener('resize', () => { messen(); anfragen(); });
+
+    // Tastatur: mit Tab zu einem Projekt springen -> an die passende Stelle scrollen
+    szenen.forEach((s, k) => s.addEventListener('focus', () => {
+        if (k === aktiv) return;
+        const strecke = el.offsetHeight - buehne.offsetHeight;
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + ((k + 0.6) / n) * strecke });
+    }));
+}
+
 // -> Bilder "entwickeln" sich nacheinander, sobald sie sichtbar werden
 function initDevelop() {
     const images = [...document.querySelectorAll('[data-dev]')];
@@ -395,4 +478,5 @@ initIntro();
 initScrollName();
 initFilmstreifen();
 initUeberMich();
+initScrolly();
 initDevelop();

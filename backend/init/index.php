@@ -38,13 +38,8 @@ add_action(
     100,
 );
 
-// -> allow uploading svg images
-function wp_init_extend_upload_mimes ($mimes) {
-    $mimes['svg'] = 'image/svg+xml';
-    return $mimes;
-}
-
-add_filter('upload_mimes', 'wp_init_extend_upload_mimes');
+// -> SVG-Upload ist absichtlich aus: SVG-Dateien können Schadcode enthalten.
+//    Die eigenen Logos liegen direkt im Theme (frontend/assets/img) und sind davon nicht betroffen.
 
 // -> remove posts from admin
 function remove_posts_from_admin ($args, $post_type) {

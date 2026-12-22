@@ -321,6 +321,74 @@ img, video { display: block; max-width: 100%; }
     text-transform: uppercase;
 }
 
+/* -> Scrollytelling: grosse Projekte. Grundzustand = untereinander (ohne JS / wenig Bewegung).
+      main.js setzt .scrolly--aktiv: Bühne bleibt stehen, Szenen wechseln mit hartem Schnitt. */
+.section--titel { padding-bottom: 0; }
+.scrolly__szene {
+    position: relative;
+    display: block;
+    height: 80vh;
+    height: 80svh;
+    margin-bottom: 24px;
+    overflow: hidden;
+    background: var(--card);
+}
+.scrolly__szene:hover { color: var(--fg); }
+.scrolly__bild,
+.scrolly__clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scrolly__clip { opacity: 0; }
+.scrolly__clip.laeuft { opacity: 1; }
+.scrolly__szene::after { /* dunkler Verlauf, damit die Schrift lesbar bleibt */
+    content: '';
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, rgba(18, 16, 14, 0.88));
+}
+.scrolly__nummer {
+    position: absolute;
+    top: 24px;
+    right: var(--pad);
+    z-index: 2;
+    padding: 4px 8px;
+    background: var(--bg);
+    font-size: 15px;
+    color: var(--accent);
+}
+.scrolly__text {
+    position: absolute;
+    left: var(--pad);
+    right: var(--pad);
+    bottom: 40px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+}
+.scrolly__titel {
+    font-family: var(--font-title);
+    font-size: clamp(32px, 5.5vw, 88px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+.scrolly__info { font-size: 17px; }
+.scrolly__link { font-size: 15px; color: var(--accent); }
+.scrolly__szene:hover .scrolly__link { text-decoration: underline; }
+.scrolly__szene:focus-visible { outline: 2px solid var(--accent); outline-offset: -6px; }
+
+.scrolly--aktiv { height: calc(100vh - var(--kopf, 86px) + var(--anzahl) * 110vh); height: calc(100svh - var(--kopf, 86px) + var(--anzahl) * 110svh); margin-top: 40px; }
+.scrolly--aktiv .scrolly__buehne { position: sticky; top: var(--kopf, 86px); height: calc(100vh - var(--kopf, 86px)); height: calc(100svh - var(--kopf, 86px)); overflow: hidden; }
+.scrolly--aktiv .scrolly__szene { position: absolute; inset: 0; height: auto; margin: 0; opacity: 0; pointer-events: none; }
+.scrolly--aktiv .scrolly__szene:not(.ist-dran) .scrolly__bild { transition: none; }
+.scrolly--aktiv .scrolly__szene.ist-dran { opacity: 1; pointer-events: auto; z-index: 1; }
+.scrolly--aktiv .scrolly__bild { /* --e: 0 = Negativ, 1 = entwickelt (setzt main.js) */
+    transition: filter .35s ease-out;
+    filter: invert(calc(1 - var(--e, 0))) sepia(calc(.4 * (1 - var(--e, 0)))) saturate(calc(1 + .6 * (1 - var(--e, 0)))) brightness(calc(1 + .2 * (1 - var(--e, 0)))) contrast(calc(1 - .2 * (1 - var(--e, 0))));
+}
+.scrolly--aktiv .scrolly__text { opacity: var(--t, 0); transform: translateY(calc((1 - var(--t, 0)) * 24px)); }
+
 .projekt-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
@@ -563,6 +631,10 @@ img, video { display: block; max-width: 100%; }
     .ring { border-width: 1.5px; } /* Ringe auf dem Handy etwas dünner */
     .grain { mix-blend-mode: normal; opacity: 0.08; } /* Korn ohne Mischen: viel schneller auf dem Handy */
     .section { padding-top: 56px; padding-bottom: 56px; gap: 24px; }
+    .section--titel { padding-bottom: 0; }
+    .scrolly--aktiv { margin-top: 0; }
+    .scrolly__text { bottom: 28px; }
+    .scrolly__info { font-size: 15px; }
     .split { padding-top: 32px; padding-bottom: 32px; gap: 20px; }
     .page-intro { padding-top: 8px; padding-bottom: 24px; }
     .page-title, .projekt-title { font-size: 8vw; overflow-wrap: anywhere; }

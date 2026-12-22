@@ -14,6 +14,30 @@ function get_projekt_ids(): array
     return $ids;
 }
 
+// -> Startseite: drei Projekte gross mit Scroll-Effekt, der Rest im Raster.
+//    Zuerst zählen die gewählten Plätze 1–3, freie Plätze füllen die neuesten Projekte.
+function get_startseite_projekte(int $anzahl = 3): array
+{
+    $ids = get_projekt_ids();
+    $gross = array_fill(1, $anzahl, 0);
+    foreach ($ids as $id) {
+        $platz = (int) get_post_meta($id, '_startseite_platz', true);
+        if (isset($gross[$platz]) && !$gross[$platz]) {
+            $gross[$platz] = $id; // Platz doppelt vergeben -> das neuere Projekt gewinnt
+        }
+    }
+    $rest = array_values(array_diff($ids, $gross));
+    foreach ($gross as $platz => $id) {
+        if (!$id) {
+            $gross[$platz] = array_shift($rest) ?? 0;
+        }
+    }
+    return [
+        'gross' => array_values(array_filter($gross)),
+        'rest'  => $rest,
+    ];
+}
+
 // -> Projektdatum als "JJJJ-MM-TT" (Fallback: altes Feld "Jahr", sonst Veröffentlichungsdatum)
 function get_projekt_datum(int $id): string
 {
@@ -36,6 +60,7 @@ function get_projekt_data(int $id): array
 
     $cover_id = carbon_get_post_meta($id, 'cover');
     $video_url = carbon_get_post_meta($id, 'video_url');
+    $clip_id = (int) carbon_get_post_meta($id, 'clip');
 
     $galerie = [];
     foreach ((array) carbon_get_post_meta($id, 'galerie') as $item) {
@@ -62,6 +87,7 @@ function get_projekt_data(int $id): array
         'video'            => $video_url ? wp_oembed_get($video_url) : '',
         'cover'            => $cover_id ? get_media_by_id($cover_id, 'l') : null,
         'cover_klein'      => $cover_id ? get_media_by_id($cover_id, 's') : get_video_thumbnail($video_url),
+        'clip'             => $clip_id ? (wp_get_attachment_url($clip_id) ?: '') : '',
         'format'           => carbon_get_post_meta($id, 'format'),
         'galerie'          => $galerie,
         'farbe'            => get_akzent_hex(carbon_get_post_meta($id, 'farbe')),

@@ -1,6 +1,6 @@
 <?php
 $clips = get_filmstreifen_clips();
-$projekte = get_projekt_ids();
+$projekte = get_startseite_projekte();
 $ich = get_ueber_mich_kurz();
 ?>
 <div class="intro-ringe" aria-hidden="true">
@@ -57,12 +57,22 @@ $ich = get_ueber_mich_kurz();
         </div>
     <?php endif; ?>
 
-    <section id="projekte" class="section">
+    <section id="projekte" class="section section--titel">
         <h2 class="section-title">Ausgewählte Arbeiten</h2>
-        <div class="projekt-grid">
-            <?php foreach ($projekte as $id) : ?>
-                <?php get_template_part('frontend/views/teaser/projekt', null, ['data' => get_projekt_data($id)]) ?>
-            <?php endforeach; ?>
-        </div>
     </section>
+
+    <?php if ($projekte['gross']) : ?>
+        <?php get_template_part('frontend/views/layout/scrolly', null, ['ids' => $projekte['gross']]) ?>
+    <?php endif; ?>
+
+    <?php if ($projekte['rest']) : ?>
+        <section class="section">
+            <h2 class="section-title">Weitere Projekte</h2>
+            <div class="projekt-grid">
+                <?php foreach ($projekte['rest'] as $id) : ?>
+                    <?php get_template_part('frontend/views/teaser/projekt', null, ['data' => get_projekt_data($id)]) ?>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
 </div>
