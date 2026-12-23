@@ -1,9 +1,11 @@
 <?php
 $active = get_active_nav();
+$email = get_kontakt()['email']; // aus "Globales"
 $nav = [
     'projekte'   => ['Projekte', home_url('/#projekte')],
     'ueber-mich' => ['Über mich', get_page_url_by_template('template-ueber-mich.php')],
-       'kontakt'    => ['Kontakt', '#kontakt'],
+    // Öffnet direkt eine neue E-Mail. Ohne E-Mail in "Globales" geht es zum Footer.
+    'kontakt'    => ['Kontakt', $email ? 'mailto:' . $email : '#kontakt'],
 ];
 ?>
 <div class="grain" aria-hidden="true">
