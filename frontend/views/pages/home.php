@@ -47,7 +47,7 @@ $ich = get_ueber_mich_kurz();
                         <div class="filmstreifen__spur">
                             <?php foreach ($bilder as $src) : ?>
                                 <span class="filmstreifen__bild">
-                                     <video src="<?= esc_url($src) ?>#t=0.1" muted loop playsinline preload="none"></video>
+                                     <video src="<?= esc_url($src) ?>#t=0.1" muted loop playsinline disablepictureinpicture disableremoteplayback tabindex="-1" preload="none"></video>
                                 </span>
                             <?php endforeach; ?>
                         </div>
@@ -67,7 +67,7 @@ $ich = get_ueber_mich_kurz();
 
     <?php if ($projekte['rest']) : ?>
         <section class="section">
-            <h2 class="section-title">Weitere Projekte</h2>
+            <h2 class="section-title section-title--klein">Weitere Projekte</h2>
             <div class="projekt-grid">
                 <?php foreach ($projekte['rest'] as $id) : ?>
                     <?php get_template_part('frontend/views/teaser/projekt', null, ['data' => get_projekt_data($id)]) ?>

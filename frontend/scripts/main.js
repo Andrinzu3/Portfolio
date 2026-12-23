@@ -23,8 +23,75 @@ function initIntro() {
 
     root.style.setProperty('--intro-dauer', dauer + 'ms');
     root.classList.add('intro-play'); // Logo wächst, Ringe starten
-    requestAnimationFrame(ringeZentrieren);
+    requestAnimationFrame(() => {
+        ringeZentrieren();
+        if (root.classList.contains('ist-touch')) ringeZeichnen();
+    });
     setTimeout(finish, dauer);
+}
+
+// -> Smartphone: Ringe als echte Kreise auf eine Leinwand zeichnen. Die CSS-Variante (main.css) wächst dort
+//    in ganzen Pixeln und sieht eckig aus. Tempo, Farben und Grösse sind gleich wie am Computer.
+function ringeZeichnen() {
+    const flaeche = document.querySelector('.intro-ringe');
+    const mitte = flaeche && flaeche.querySelector('.hero__ringe');
+    if (!mitte) return;
+    const ringe = [...mitte.querySelectorAll('.ring')].map((r) => ({
+        start: 150 + (parseFloat(r.style.getPropertyValue('--start')) || 0) * 1000,
+        farbe: getComputedStyle(r).borderTopColor,
+    }));
+    const b = flaeche.clientWidth;
+    const h = flaeche.clientHeight;
+    const x = mitte.offsetLeft;
+    const y = mitte.offsetTop;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const leinwand = document.createElement('canvas');
+    leinwand.width = Math.round(b * dpr);
+    leinwand.height = Math.round(h * dpr);
+    leinwand.className = 'ringe-leinwand';
+    const stift = leinwand.getContext('2d');
+    if (!stift) return;
+    flaeche.appendChild(leinwand);
+    mitte.style.display = 'none';
+
+    const DAUER = 2800;
+    const radius = Math.max(window.innerWidth, window.innerHeight) * 0.8;
+    // Gleiche Kurve wie in main.css: cubic-bezier(.1, .7, .3, 1)
+    const kurve = (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        const wert = (u, p1, p2) => 3 * (1 - u) * (1 - u) * u * p1 + 3 * (1 - u) * u * u * p2 + u * u * u;
+        let von = 0;
+        let bis = 1;
+        for (let i = 0; i < 20; i++) {
+            const u = (von + bis) / 2;
+            if (wert(u, 0.1, 0.3) < t) von = u;
+            else bis = u;
+        }
+        return wert((von + bis) / 2, 0.7, 1);
+    };
+    const ende = Math.max(...ringe.map((r) => r.start)) + DAUER;
+    let t0 = null;
+    const schritt = (jetzt) => {
+        if (t0 === null) t0 = jetzt;
+        const zeit = jetzt - t0;
+        stift.setTransform(dpr, 0, 0, dpr, 0, 0);
+        stift.clearRect(0, 0, b, h);
+        stift.lineWidth = 1.5;
+        ringe.forEach((r) => {
+            const t = (zeit - r.start) / DAUER;
+            if (t <= 0 || t >= 1) return;
+            const k = kurve(t);
+            stift.globalAlpha = 0.7 * (1 - k);
+            stift.strokeStyle = r.farbe;
+            stift.beginPath();
+            stift.arc(x, y, Math.max(0.1, radius * k), 0, Math.PI * 2);
+            stift.stroke();
+        });
+        if (zeit < ende) requestAnimationFrame(schritt);
+        else leinwand.remove();
+    };
+    requestAnimationFrame(schritt);
 }
 
 // -> Ringe genau in die Mitte des AZ-Logos setzen
@@ -66,68 +133,216 @@ function initScrollName() {
     update();
 }
 
-// -> Scrollytelling: Bühne bleibt stehen, jedes Projekt entwickelt sich mit dem Scrollen
-//    vom Negativ zum Bild, dann harter Schnitt zum nächsten.
+// -> Scrollytelling: die Bühne bleibt stehen. Das erste Bild kommt klein von unten und wird gross,
+//    danach blenden die Bilder ineinander über, während die Texte nach oben scrollen.
+//    Das letzte Bild wird wieder kleiner und scrollt nach oben weg.
 function initScrolly() {
     const el = document.querySelector('[data-scrolly]');
     if (!el || reduceMotion) return; // dann stehen die Projekte einfach untereinander
+
+    // -> Hier lässt sich das Gefühl einstellen. Wege in % der Bildschirmhöhe (grösser = langsamer):
+    const KLEIN = 0.92;       // so klein ist das erste Bild beim Kommen und das letzte beim Gehen
+    const TEXT = 35;          // Bild ist da, Text kommt herein
+    const RUHE = 45;          // hier läuft alles nur ganz langsam weiter (Lesezeit)
+    const RUHE_ERSTES = 65;   // dasselbe beim ersten (stärksten) Projekt
+    const UEBERGANG = 80;     // Wechsel zum nächsten Projekt: Text scrollt weg, Bild blendet über
+    const LANGSAM = 0.22;     // Tempo in der Ruhe (0 = steht still, 1 = kein Abbremsen)
+    const BREMSWEG = 0.35;    // so weich hält die Bühne an und fährt wieder los (Anteil der Bildhöhe)
+    const GLATT = 120;        // Glättung in Millisekunden (grösser = weicher, aber träger)
+
     const buehne = el.querySelector('.scrolly__buehne');
-    const szenen = [...el.querySelectorAll('[data-szene]')];
     const kopfzeile = document.querySelector('.site-header');
     const seitenfarbe = document.body.style.getPropertyValue('--accent');
+    const szenen = [...el.querySelectorAll('[data-szene]')].map((link) => ({
+        link,
+        bild: link.querySelector('img'),
+        clip: link.querySelector('video'),
+        medien: [...link.querySelectorAll('img, video')],
+        text: link.querySelector('.scrolly__text'),
+        farbe: link.style.getPropertyValue('--accent'),
+        sichtbar: null,
+    }));
     const n = szenen.length;
+    const START = 20; // kurzes Stück, in dem das erste Bild fertig gross wird (am Ende dasselbe umgekehrt)
+    // Ablauf: wo jedes Projekt anfängt und wo es wieder zu gehen beginnt
+    let w = START;
+    szenen.forEach((s, k) => {
+        s.von = w;
+        s.geht = w + TEXT + (k === 0 ? RUHE_ERSTES : RUHE);
+        s.mitte = (w + TEXT + s.geht) / 2; // hier ist der Text am langsamsten
+        w = s.geht + UEBERGANG;
+    });
+    const laenge = szenen[n - 1].geht + START;
     const klemmen = (x) => Math.max(0, Math.min(1, x));
+    const weich = (x) => { const k = klemmen(x); return k * k * (3 - 2 * k); };
+
+    // Weicher Halt: statt abrupt von vollem Tempo auf null über den Bremsweg auslaufen.
+    // d = Abstand bis zum Haltepunkt in px, Ergebnis = zusätzliche Verschiebung in px
+    const auslaufen = (d) => {
+        const b = BREMSWEG * hoehe;
+        return Math.abs(d) >= b ? 0 : ((d + b) * (d + b)) / (4 * b) - Math.max(0, d);
+    };
+
     let kopf = 0;
+    let hoehe = 1;
+    let strecke = 1;
     let aktiv = -1;
     let farbe = seitenfarbe;
-    let ticking = false;
+    let ort = null; // geglättete Position
+    let laeuft = false;
+    let zuletzt = 0;
 
     const messen = () => {
         kopf = kopfzeile ? kopfzeile.offsetHeight : 0;
         el.style.setProperty('--kopf', kopf + 'px');
-    };
-    const clipSteuern = (szene, soll) => {
-        const v = szene.querySelector('video');
-        if (!v) return;
-        if (soll) {
-            if (!v.src) {
-                v.muted = true;
-                v.src = v.dataset.src;
-                v.addEventListener('playing', () => v.classList.add('laeuft'));
-            }
-            if (v.paused) v.play().catch(() => {});
-        } else {
-            if (!v.paused) v.pause();
-            v.classList.remove('laeuft'); // beim Zurückscrollen wieder das Bild zeigen
-        }
+        hoehe = buehne.offsetHeight;
+        strecke = el.offsetHeight - hoehe;
     };
 
-    const update = () => {
-        ticking = false;
-        const r = el.getBoundingClientRect();
-        const strecke = r.height - buehne.offsetHeight;
-        const pos = Math.min(n - 0.0001, klemmen((kopf - r.top) / strecke) * n);
-        const i = Math.floor(pos);
-        const t = pos - i; // 0 bis 1 innerhalb des Projekts
-        const imBild = r.top < window.innerHeight / 2 && r.bottom > window.innerHeight / 2;
+    const clipLaden = (v) => {
+        if (!v || v.src) return;
+        v.muted = true;
+        v.preload = 'auto';
+        v.src = v.dataset.src;
+        v.addEventListener('playing', () => v.classList.add('laeuft'));
+    };
+
+    const zeichnen = (pos, imBild, oben) => {
+        let vorne = 0;
+        while (vorne < n - 1 && pos >= szenen[vorne + 1].von) vorne++;
+        const u = vorne < n - 1 ? klemmen((pos - szenen[vorne].geht) / UEBERGANG) : 0; // Übergang 0 bis 1
+        const i = u < 0.5 ? vorne : vorne + 1; // welches Projekt gerade zählt (Farbe, Klick)
+
+        szenen.forEach((s, k) => {
+            const geht = k === vorne;
+            const sichtbar = geht || (k === vorne + 1 && u > 0);
+            if (sichtbar !== s.sichtbar) {
+                s.sichtbar = sichtbar;
+                s.link.classList.toggle('zu-sehen', sichtbar);
+                if (!sichtbar) s.link.style.opacity = '';
+            }
+            if (!sichtbar) return;
+
+            // Grösse: nur das erste Bild wächst beim Kommen, nur das letzte schrumpft beim Gehen
+            const inHoehen = (x) => ((x / laenge) * strecke) / hoehe; // Scrollweg in Bildhöhen
+            let g = 1; // 0 = klein, 1 = gross
+            if (k === 0 && pos < START) g = weich((inHoehen(pos) + 0.4) / (0.4 + inHoehen(START)));
+            if (k === n - 1 && pos > s.geht) g = 1 - weich(inHoehen(pos - s.geht) / (0.4 + inHoehen(START)));
+            let y = 0;
+            if (k === 0) y += auslaufen(oben - kopf);
+            if (k === n - 1) y -= auslaufen(kopf - oben - strecke);
+            s.link.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${(KLEIN + (1 - KLEIN) * g).toFixed(4)})`;
+
+            // Das Bild gleitet im Rahmen immer ganz leicht weiter, darum steht nie alles still
+            const von = s.von - UEBERGANG;
+            const fahrt = klemmen((pos - von) / (s.geht + UEBERGANG - von)); // 0 bis 1
+            s.medien.forEach((m) => { m.style.transform = `translate3d(0, ${((0.5 - fahrt) * 6).toFixed(3)}%, 0) scale(1.08)`; });
+
+            // Überblenden: das alte Bild liegt oben und wird durchsichtig, das neue ist schon darunter
+            s.link.style.opacity = geht ? (1 - weich((u - 0.2) / 0.6)).toFixed(3) : '1';
+
+            // Text: kommt von unten, wird immer langsamer, kriecht in der Ruhe weiter und beschleunigt wieder
+            const anfang = k === 0 ? s.von : s.von - UEBERGANG * 0.2;
+            const halb = pos < s.mitte ? s.mitte - anfang : s.geht + UEBERGANG - s.mitte;
+            const x = Math.max(-1, Math.min(1, (pos - s.mitte) / halb)); // -1 = unten, 0 = Mitte, 1 = oben weg
+            const lauf = LANGSAM * x + (1 - LANGSAM) * x * x * x;
+            s.text.style.opacity = (weich((x + 1) / 0.6) * (k === n - 1 ? 1 : 1 - weich((x - 0.35) / 0.5))).toFixed(3);
+            // Das letzte Projekt behält seinen Text und geht mit dem Bild zusammen weg
+            const ty = k === n - 1 && x > 0 ? LANGSAM * x : lauf;
+            s.text.style.transform = `translate3d(0, ${(-ty * halb * 0.0055 * hoehe).toFixed(1)}px, 0)`;
+        });
 
         if (i !== aktiv) {
-            szenen.forEach((s, k) => s.classList.toggle('ist-dran', k === i));
             aktiv = i;
+            szenen.forEach((s, k) => s.link.classList.toggle('ist-dran', k === i));
         }
-        // Halb entwickelt wäre das Bild nur grau -> diese Stelle wird schnell übersprungen
-        const x = klemmen((t - 0.05) / 0.4);
-        const e = x < 0.5 ? x * 0.5 : 0.75 + (x - 0.5) * 0.5;
-        szenen[i].style.setProperty('--e', e.toFixed(3));
-        szenen[i].style.setProperty('--t', klemmen((t - 0.25) / 0.2).toFixed(3));
-        szenen.forEach((s, k) => clipSteuern(s, k === i && t > 0.45 && imBild));
+        szenen.forEach((s, k) => {
+            if (!s.clip) return;
+            if (imBild && Math.abs(k - i) <= 1) clipLaden(s.clip);
+            const soll = imBild && s.sichtbar && (k > 0 || pos >= START - 10);
+            if (soll && s.clip.paused) s.clip.play().catch(() => {});
+            if (!soll && !s.clip.paused) s.clip.pause();
+        });
 
         // Logo und Navigation nehmen die Farbe des Projekts an
-        const neu = imBild ? szenen[i].style.getPropertyValue('--accent') : seitenfarbe;
+        const neu = imBild ? szenen[i].farbe : seitenfarbe;
         if (neu !== farbe) {
             farbe = neu;
             document.body.style.setProperty('--accent', neu);
         }
+    };
+
+    // Position läuft dem Scrollen ganz leicht nach -> keine Sprünge beim Mausrad
+    const schritt = (jetzt) => {
+        const r = el.getBoundingClientRect();
+        const ziel = ((kopf - r.top) / strecke) * laenge;
+        const dt = Math.min(50, jetzt - zuletzt);
+        zuletzt = jetzt;
+        if (ort === null || Math.abs(ziel - ort) > 250) ort = ziel; // grosser Sprung (z. B. Menü): direkt hin
+        else ort += (ziel - ort) * (1 - Math.exp(-dt / GLATT));
+        const fertig = Math.abs(ziel - ort) < 0.05;
+        if (fertig) ort = ziel;
+        zeichnen(ort, r.top < window.innerHeight / 2 && r.bottom > window.innerHeight / 2, r.top);
+        laeuft = !fertig;
+        if (laeuft) requestAnimationFrame(schritt);
+    };
+    const anstossen = () => {
+        if (laeuft) return;
+        laeuft = true;
+        zuletzt = performance.now();
+        requestAnimationFrame(schritt);
+    };
+
+    el.style.setProperty('--strecke', laenge);
+    el.classList.add('scrolly--aktiv');
+    szenen.forEach((s, k) => { s.link.style.zIndex = n - k; }); // früheres Projekt liegt über dem nächsten
+    messen();
+    anstossen();
+    window.addEventListener('scroll', anstossen, { passive: true });
+    window.addEventListener('resize', () => { messen(); anstossen(); });
+
+    // Bilder schon vorbereiten, bevor sie gebraucht werden -> kein Hänger beim ersten Erscheinen
+    nachDemLaden(() => szenen.forEach((s) => s.bild && s.bild.decode && s.bild.decode().catch(() => {})));
+
+    // Tastatur: mit Tab zu einem Projekt springen -> an die passende Stelle scrollen
+    szenen.forEach((s, k) => s.link.addEventListener('focus', () => {
+        if (k === aktiv) return;
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + (s.mitte / laenge) * strecke });
+    }));
+}
+
+// -> Projektseite "So ist es entstanden": Bild klebt, jeder Textschritt blendet sein Bild ein
+function initEntstehung(bereich = document) {
+    const el = bereich.querySelector('[data-entstehung]');
+    if (!el || reduceMotion) return; // dann stehen Bild und Text Schritt für Schritt untereinander
+    const buehne = el.querySelector('[data-entstehung-buehne]');
+    const schritte = [...el.querySelectorAll('[data-schritt]')];
+    const kopfzeile = document.querySelector('.site-header');
+    const bilder = schritte.map((s) => {
+        const b = new Image();
+        b.alt = '';
+        b.decoding = 'async';
+        b.src = s.querySelector('img').src;
+        buehne.appendChild(b);
+        return b;
+    });
+    let aktiv = -1;
+    let ticking = false;
+
+    const messen = () => el.style.setProperty('--kopf', (kopfzeile ? kopfzeile.offsetHeight : 0) + 'px');
+    const update = () => {
+        ticking = false;
+        // Lesemarke: Mitte der Fläche, in der die Texte stehen (Handy: unter dem Bild)
+        const b = buehne.getBoundingClientRect();
+        const nebeneinander = schritte[0].getBoundingClientRect().left >= b.right;
+        const oben = nebeneinander ? 0 : Math.max(0, b.bottom);
+        const marke = (oben + window.innerHeight) / 2;
+        let i = 0;
+        schritte.forEach((s, k) => { if (s.getBoundingClientRect().top <= marke) i = k; });
+        if (i === aktiv) return;
+        aktiv = i;
+        schritte.forEach((s, k) => s.classList.toggle('ist-dran', k === i));
+        bilder.forEach((x, k) => x.classList.toggle('ist-da', k === i));
     };
     const anfragen = () => {
         if (ticking) return;
@@ -135,48 +350,217 @@ function initScrolly() {
         requestAnimationFrame(update);
     };
 
-    el.classList.add('scrolly--aktiv');
+    el.classList.add('entstehung--aktiv');
     messen();
     update();
     window.addEventListener('scroll', anfragen, { passive: true });
     window.addEventListener('resize', () => { messen(); anfragen(); });
-
-    // Tastatur: mit Tab zu einem Projekt springen -> an die passende Stelle scrollen
-    szenen.forEach((s, k) => s.addEventListener('focus', () => {
-        if (k === aktiv) return;
-        const strecke = el.offsetHeight - buehne.offsetHeight;
-        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + ((k + 0.6) / n) * strecke });
-    }));
 }
 
-// -> Bilder "entwickeln" sich nacheinander, sobald sie sichtbar werden
-function initDevelop() {
-    const images = [...document.querySelectorAll('[data-dev]')];
-    if (!images.length) return;
+// -> Kleine Bilder auf der Projektseite: ausrechnen, wie gross sie beim Darauffahren werden dürfen,
+//    damit sie immer ganz im Fenster bleiben (Animation: main.css)
+function initGalerie() {
+    const RAND = 24; // Mindestabstand zum Fensterrand in px
+    document.querySelectorAll('[data-galerie] .galerie__item').forEach((item) => {
+        const messen = () => {
+            const kopf = document.querySelector('.site-header').getBoundingClientRect().bottom;
+            const r = item.getBoundingClientRect();
+            const platzOben = r.top - 10 - Math.max(0, kopf) - 12;
+            const gross = Math.max(1, Math.min(6, platzOben / r.height, window.innerHeight * 0.46 / r.height, window.innerWidth * 0.5 / r.width));
+            const halb = (r.width * gross) / 2;
+            const mitte = r.left + r.width / 2;
+            // Grosses Bild nie über den Titel "Nächstes Projekt" legen
+            const titel = item.closest('.projekt-unten').querySelector('.weiter-rechts');
+            const t = titel && titel.getBoundingClientRect();
+            const rechts = t && t.width && r.top - 10 > t.top && t.left > r.left ? t.left - 16 : window.innerWidth - RAND;
+            const ziel = Math.max(RAND + halb, Math.min(rechts - halb, mitte));
+            item.style.setProperty('--gross', gross.toFixed(3));
+            item.style.setProperty('--schieben', (ziel - mitte).toFixed(1) + 'px');
+        };
+        item.addEventListener('pointerenter', messen);
+        item.addEventListener('focus', messen);
+    });
+}
 
-    if (reduceMotion || !('IntersectionObserver' in window)) {
-        images.forEach((img) => img.classList.add('is-developed'));
-        return;
-    }
+// -> Smartphone/Tablet: nach dem letzten Bild einfach weiterscrollen, dann kommt das nächste Projekt von unten.
+//    Dafür wird seine Seite im Hintergrund geholt und unten angehängt. Klappt das nicht, bleibt der normale Link.
+//    Nach dem letzten Projekt beginnt es wieder von vorne. Den Footer erreicht man über "Kontakt" im Menü.
+function initEndlos() {
+    const main = document.querySelector('.site-main');
+    const footer = document.querySelector('.site-footer');
+    const ersterLink = document.querySelector('[data-weiter]');
+    if (!main || !footer || !ersterLink || !document.querySelector('.projekt-body')) return;
+    const schmal = window.matchMedia('(max-width: 900px)');
 
-    let queueAt = 0;
-    const develop = (img) => {
-        const now = Date.now();
-        const at = Math.max(now, queueAt + 450);
-        queueAt = at;
-        setTimeout(() => img.classList.add('is-developed'), at - now);
+    const startFarbe = document.body.style.getPropertyValue('--accent');
+    [...main.children].forEach((el) => el.style.setProperty('--accent', startFarbe)); // behält seine Farbe
+    const projekte = [{ el: null, url: window.location.href, titel: document.title, farbe: startFarbe }];
+    const seiten = new Map(); // schon geholte Seiten, damit beim zweiten Durchgang nichts neu geladen wird
+    main.classList.add('endlos');
+    let naechste = ersterLink.href;
+    let laedt = false;
+    let fertig = false;
+    let gesperrt = window.location.hash === '#kontakt';
+    let gesperrtSeit = performance.now();
+    let aktiv = 0;
+    let ticking = false;
+
+    const hereinfahren = 'IntersectionObserver' in window && !reduceMotion
+        ? new IntersectionObserver((e) => e.forEach((x) => {
+            if (!x.isIntersecting) return;
+            hereinfahren.unobserve(x.target);
+            x.target.classList.add('ist-da');
+        }), { rootMargin: '0px 0px -8% 0px' })
+        : null;
+
+    const anhaengen = async () => {
+        laedt = true;
+        try {
+            if (!seiten.has(naechste)) {
+                const antwort = await fetch(naechste, { credentials: 'same-origin' });
+                if (!antwort.ok) throw new Error(antwort.status);
+                seiten.set(naechste, await antwort.text());
+            }
+            const doc = new DOMParser().parseFromString(seiten.get(naechste), 'text/html');
+            const inhalt = doc.querySelector('.site-main');
+            if (!inhalt || !inhalt.querySelector('.projekt-body')) throw new Error('kein Projekt');
+
+            const artikel = document.createElement('article');
+            artikel.className = 'projekt-folge';
+            const farbe = doc.body.style.getPropertyValue('--accent');
+            artikel.style.setProperty('--accent', farbe);
+            inhalt.querySelectorAll('.galerie img, iframe').forEach((x) => { x.loading = 'lazy'; });
+            artikel.append(...[...inhalt.childNodes].map((k) => document.importNode(k, true)));
+            if (hereinfahren) {
+                artikel.querySelectorAll('.projekt-title, .infobar__inhalt, .projekt-media, .projekt-text, .galerie__item').forEach((x) => {
+                    x.classList.add('von-unten');
+                    hereinfahren.observe(x);
+                });
+            }
+            main.appendChild(artikel);
+            initEntstehung(artikel);
+            projekte.push({ el: artikel, url: naechste, titel: doc.title, farbe });
+            const link = artikel.querySelector('[data-weiter]');
+            naechste = link ? link.href : '';
+            fertig = !naechste;
+        } catch (e) {
+            fertig = true;
+            main.classList.remove('endlos'); // normaler Link ist wieder sichtbar
+        }
+        laedt = false;
+        anfragen();
     };
 
-    const observer = new IntersectionObserver((entries) => {
-        entries
-            .filter((entry) => entry.isIntersecting)
-            .forEach((entry) => {
-                observer.unobserve(entry.target);
-                develop(entry.target);
-            });
-    }, { threshold: 0.35 });
+    // Weit entfernte Projekte leeren (Platz bleibt frei), sonst wird das Handy beim endlosen Scrollen langsam
+    const aufraeumen = (vh) => {
+        projekte.forEach((p) => {
+            if (!p.el) return;
+            const r = p.el.getBoundingClientRect();
+            const weit = r.bottom < -4 * vh || r.top > 5 * vh;
+            if (weit && !p.lager) {
+                p.el.style.height = r.height + 'px';
+                p.el.style.boxSizing = 'border-box';
+                p.lager = document.createDocumentFragment();
+                p.lager.append(...p.el.childNodes);
+            } else if (!weit && p.lager) {
+                p.el.append(p.lager);
+                p.lager = null;
+                p.el.style.height = '';
+            }
+        });
+    };
 
-    images.forEach((img) => observer.observe(img));
+    const update = () => {
+        ticking = false;
+        if (!schmal.matches) return;
+        const vh = window.innerHeight;
+        aufraeumen(vh);
+        // Welches Projekt ist gerade zu sehen? Adresse, Logo und Menü passen sich an
+        let i = 0;
+        projekte.forEach((p, k) => { if (p.el && p.el.getBoundingClientRect().top <= vh * 0.4) i = k; });
+        if (i !== aktiv) {
+            aktiv = i;
+            document.body.style.setProperty('--accent', projekte[i].farbe);
+        }
+        const f = footer.getBoundingClientRect().top;
+        if (gesperrt && f > vh + 200 && performance.now() - gesperrtSeit > 1500) gesperrt = false;
+        if (!laedt && !fertig && !gesperrt && f < vh * 2.5) anhaengen();
+    };
+    const anfragen = () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+    };
+
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a');
+        if (a && a.hash === '#kontakt') { gesperrt = true; gesperrtSeit = performance.now(); }
+    }, true);
+    // Adresse erst beim Verlassen der Seite anpassen: Beim Scrollen würde der Browser sonst jedes Mal
+    // seine Adressleiste einblenden und alles verschieben. So führt "Zurück" trotzdem zum richtigen Projekt.
+    window.addEventListener('pagehide', () => {
+        if (!aktiv) return;
+        try {
+            window.history.scrollRestoration = 'manual';
+            window.history.replaceState(null, '', projekte[aktiv].url);
+        } catch (e) {}
+    });
+    footer.addEventListener('focusin', () => { gesperrt = true; gesperrtSeit = performance.now(); }); // Tastatur, Vorlesefunktion
+    window.addEventListener('scroll', anfragen, { passive: true });
+    window.addEventListener('resize', anfragen);
+    nachDemLaden(anfragen);
+}
+
+// -> "Nächstes Projekt": nach oben gleiten, dann blendet die Seite ins nächste Projekt über (Übergang: main.css)
+function initWeiter() {
+    const links = [...document.querySelectorAll('[data-weiter]')]; // rechts beim Text, auf langen Seiten auch unten
+    if (!links.length) return;
+    const { href } = links[0];
+    const bild = (links.find((l) => l.dataset.bild) || links[0]).dataset.bild;
+
+    // Nächste Seite und ihr Bild vorladen, sobald diese Seite fertig ist
+    nachDemLaden(() => {
+        const l = document.createElement('link');
+        l.rel = 'prefetch';
+        l.href = href;
+        document.head.appendChild(l);
+        if (bild) new Image().src = bild;
+    });
+    if (reduceMotion) return; // dann ganz normal zur nächsten Seite
+
+    let unterwegs = false;
+    links.forEach((link) => link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // neuer Tab usw.
+        e.preventDefault();
+        if (unterwegs) return;
+        unterwegs = true;
+        const start = window.scrollY;
+        const dauer = start < 5 || window.innerWidth <= 900 ? 0 : Math.min(650, 300 + start * 0.15);
+        const t0 = performance.now();
+        const los = () => {
+            try { sessionStorage.setItem('az-weiter', '1'); } catch (err) {}
+            if ('onpagereveal' in window) {
+                window.location.href = href;
+            } else {
+                document.documentElement.classList.add('geht-weiter');
+                setTimeout(() => { window.location.href = href; }, 380);
+            }
+        };
+        const schritt = (jetzt) => {
+            const p = dauer ? Math.min(1, (jetzt - t0) / dauer) : 1;
+            const k = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+            if (dauer) window.scrollTo({ top: start * (1 - k), behavior: 'instant' });
+            if (p < 1) requestAnimationFrame(schritt);
+            else los();
+        };
+        requestAnimationFrame(schritt);
+    }));
+    // Mit "Zurück" wieder auf dieser Seite: alles wieder normal anzeigen
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        unterwegs = false;
+        document.documentElement.classList.remove('geht-weiter', 'kommt-weiter', 'geht-uebergang', 'mit-uebergang');
+    });
 }
 
 // -> Filmstreifen-Clips
@@ -263,6 +647,8 @@ function initFilmstreifen() {
             erledigt = true;
             clearTimeout(notfall);
             standbild(lader, src);
+            // Browser erlaubt kein automatisches Abspielen? -> wenigstens das erste Bild zeigen
+            if (!fertig.has(src)) videos.forEach((v, k) => { if (srcs[k] === src) { v.preload = 'metadata'; v.load(); } });
             lader.pause();
             naechsterLaden();
         };
@@ -273,26 +659,52 @@ function initFilmstreifen() {
     };
     nachDemLaden(naechsterLaden); // Standbilder erst holen, wenn die Seite fertig geladen ist
 
-    // Das eine Video, das in der Mitte spielt. Es liegt über dem Standbild und wird erst
-    // sichtbar, wenn es wirklich ein Bild zeigt -> kein kurzes Schwarz beim Wechsel.
+    // Das eine Video, das in der Mitte spielt. Es läuft unsichtbar hinter dem Streifen, gezeigt wird nur
+    // sein Bild auf einer Leinwand (<canvas>). So kann der Browser kein Pause-Symbol darüberlegen.
     const spieler = document.createElement('video');
-    Object.assign(spieler, { muted: true, loop: true, playsInline: true });
+    Object.assign(spieler, { muted: true, loop: true, playsInline: true, disablePictureInPicture: true, disableRemotePlayback: true });
     spieler.setAttribute('muted', '');
     spieler.setAttribute('playsinline', '');
-    spieler.className = 'filmstreifen__spieler';
+    spieler.setAttribute('aria-hidden', 'true');
+    spieler.className = 'filmstreifen__lader';
+    streifen.appendChild(spieler);
+    const leinwand = document.createElement('canvas');
+    leinwand.className = 'filmstreifen__spieler';
+    const stift = leinwand.getContext('2d');
+    let bereit = false;
+    const bildZeichnen = () => {
+        const vw = spieler.videoWidth;
+        const vh = spieler.videoHeight;
+        if (!bereit || spieler.readyState < 2 || !vw || !leinwand.width) return;
+        const m = Math.max(leinwand.width / vw, leinwand.height / vh); // wie object-fit: cover
+        const bw = leinwand.width / m;
+        const bh = leinwand.height / m;
+        stift.drawImage(spieler, (vw - bw) / 2, (vh - bh) / 2, bw, bh, 0, 0, leinwand.width, leinwand.height);
+    };
     let aktiv = -1;
     const zeigen = (i) => {
-        if (i === aktiv) return;
+        if (i === aktiv) {
+            bildZeichnen();
+            return;
+        }
         if (aktiv > -1) bilder[aktiv].classList.remove('spielt');
         aktiv = i;
+        bereit = false;
         bilder[i].classList.add('spielt');
-        spieler.classList.remove('bereit'); // erst einblenden, wenn ein Bild da ist
-        bilder[i].appendChild(spieler);
+        leinwand.classList.remove('bereit'); // erst einblenden, wenn ein Bild da ist
+        const [w, h] = bildGroesse();
+        if (w && h && (leinwand.width !== w || leinwand.height !== h)) {
+            leinwand.width = w;
+            leinwand.height = h;
+        }
+        bilder[i].appendChild(leinwand);
         const src = srcs[i];
         if (spieler.getAttribute('src') !== src) spieler.src = src;
         bildBereit(spieler, () => {
-            if (spieler.getAttribute('src') !== src) return;
-            spieler.classList.add('bereit');
+            if (spieler.getAttribute('src') !== src || aktiv !== i) return;
+            bereit = true;
+            bildZeichnen();
+            leinwand.classList.add('bereit');
             standbild(spieler, src); // falls der Lader es nicht geschafft hat
         });
         play(spieler);
@@ -384,6 +796,7 @@ function initFilmstreifen() {
         sichtbar = entry.isIntersecting;
         if (sichtbar) {
             zuletzt = performance.now();
+            if (aktiv > -1) play(spieler); // nach dem Wegscrollen weiterspielen
             requestAnimationFrame(schritt);
         } else {
             spieler.pause();
@@ -479,4 +892,7 @@ initScrollName();
 initFilmstreifen();
 initUeberMich();
 initScrolly();
-initDevelop();
+initEntstehung();
+initGalerie();
+initEndlos();
+initWeiter();

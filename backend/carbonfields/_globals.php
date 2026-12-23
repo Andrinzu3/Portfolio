@@ -5,6 +5,11 @@ use Carbon_Fields\Field;
 // -> Inhaltsfeld-Konfiguration der globalen Einstellungen des Themes
 Container::make('theme_options', 'Globales')
     ->add_tab('Startseite', [
+        Field::make('association', 'startseite_projekte', 'Die drei grossen Projekte')
+            ->set_types([['type' => 'post', 'post_type' => 'projekt']])
+            ->set_max(3)
+            ->set_help_text('Links anklicken = auswählen, rechts per Drag & Drop sortieren. Das erste bekommt am meisten Raum, also dein stärkstes Projekt zuoberst. '
+                . 'Alle anderen Projekte erscheinen darunter im Raster. Sind weniger als drei gewählt, füllen die neuesten Projekte auf.'),
         Field::make('media_gallery', 'filmstreifen_clips', 'Filmstreifen-Clips')
             ->set_type(['video'])
             ->set_help_text('Ein Clip pro Filmbild, ca. 6–8 Stück, Reihenfolge per Drag & Drop.<br>'

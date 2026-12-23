@@ -21,7 +21,7 @@ function get_akzent_hex(?string $key): string
 function get_page_accent(): string
 {
     if (is_singular('projekt')) {
-        return get_akzent_hex(carbon_get_post_meta(get_the_ID(), 'farbe'));
+        return get_projekt_farbe(get_the_ID());
     }
     if (is_page_template('template-ueber-mich.php')) {
         return get_akzent_hex('blau');
@@ -35,7 +35,8 @@ function get_page_accent(): string
 // -> Welcher Navigationspunkt aktiv ist
 function get_active_nav(): string
 {
-    if (is_front_page() || is_singular('projekt')) {
+    // "Projekte" ist nur auf den Projektseiten markiert, nicht auf der Startseite
+    if (is_singular('projekt')) {
         return 'projekte';
     }
     if (is_page_template('template-ueber-mich.php')) {

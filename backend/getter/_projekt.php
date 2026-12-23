@@ -15,27 +15,38 @@ function get_projekt_ids(): array
 }
 
 // -> Startseite: drei Projekte gross mit Scroll-Effekt, der Rest im Raster.
-//    Zuerst zählen die gewählten Plätze 1–3, freie Plätze füllen die neuesten Projekte.
+//    Auswahl und Reihenfolge kommen aus "Globales", freie Plätze füllen die neuesten Projekte.
 function get_startseite_projekte(int $anzahl = 3): array
 {
+    static $cache = [];
+    if (isset($cache[$anzahl])) {
+        return $cache[$anzahl];
+    }
     $ids = get_projekt_ids();
-    $gross = array_fill(1, $anzahl, 0);
-    foreach ($ids as $id) {
-        $platz = (int) get_post_meta($id, '_startseite_platz', true);
-        if (isset($gross[$platz]) && !$gross[$platz]) {
-            $gross[$platz] = $id; // Platz doppelt vergeben -> das neuere Projekt gewinnt
-        }
-    }
+    $auswahl = array_map(fn($a) => (int) ($a['id'] ?? 0), (array) carbon_get_theme_option('startseite_projekte'));
+    $gross = array_values(array_unique(array_intersect($auswahl, $ids))); // nur veröffentlichte Projekte
     $rest = array_values(array_diff($ids, $gross));
-    foreach ($gross as $platz => $id) {
-        if (!$id) {
-            $gross[$platz] = array_shift($rest) ?? 0;
-        }
+    while (count($gross) < $anzahl && $rest) {
+        $gross[] = array_shift($rest);
     }
-    return [
-        'gross' => array_values(array_filter($gross)),
+    return $cache[$anzahl] = [
+        'gross' => $gross,
         'rest'  => $rest,
     ];
+}
+
+// -> Akzentfarbe eines Projekts, automatisch verteilt (orange, blau, grün, orange ...).
+//    Die drei grossen Projekte haben immer drei verschiedene Farben. Die übrigen werden vom
+//    ältesten zum neuesten durchgezählt, so ändert ein neues Projekt die Farben der anderen möglichst nicht.
+function get_projekt_farbe(int $id): string
+{
+    $farben = array_values(get_akzentfarben());
+    $projekte = get_startseite_projekte();
+    $platz = array_search($id, $projekte['gross'], true);
+    if ($platz === false) {
+        $platz = array_search($id, array_reverse($projekte['rest']), true);
+    }
+    return $farben[(int) $platz % count($farben)];
 }
 
 // -> Projektdatum als "JJJJ-MM-TT" (Fallback: altes Feld "Jahr", sonst Veröffentlichungsdatum)
@@ -65,12 +76,24 @@ function get_projekt_data(int $id): array
     $galerie = [];
     foreach ((array) carbon_get_post_meta($id, 'galerie') as $item) {
         $bild_id = (int) ($item['bild'] ?? 0);
-        $src = $bild_id ? (wp_get_attachment_image_url($bild_id, 'large') ?: wp_get_attachment_image_url($bild_id, 'full')) : '';
-        if ($src) {
+        $bild = $bild_id ? (wp_get_attachment_image_src($bild_id, 'large') ?: wp_get_attachment_image_src($bild_id, 'full')) : false;
+        if ($bild) {
             $galerie[] = [
-                'src' => $src,
+                'src' => $bild[0],
+                'verhaeltnis' => ($bild[1] && $bild[2]) ? $bild[1] / $bild[2] : 1.5, // Breite durch Höhe
                 'alt' => get_post_meta($bild_id, '_wp_attachment_image_alt', true) ?: '',
             ];
+        }
+    }
+
+    // -> Schritte für "Entstehung": nur vollständige (Bild und Titel oder Text)
+    $entstehung = [];
+    foreach ((array) carbon_get_post_meta($id, 'entstehung') as $schritt) {
+        $bild_id = (int) ($schritt['bild'] ?? 0);
+        $titel = trim($schritt['titel'] ?? '');
+        $text = trim($schritt['text'] ?? '');
+        if ($bild_id && ($titel || $text)) {
+            $entstehung[] = ['bild' => get_media_by_id($bild_id, 'l'), 'titel' => $titel, 'text' => $text];
         }
     }
 
@@ -84,14 +107,29 @@ function get_projekt_data(int $id): array
         'kontext'          => carbon_get_post_meta($id, 'kontext'),
         'lead'             => carbon_get_post_meta($id, 'beschreibung_lead'),
         'beschreibung'     => wpautop(carbon_get_post_meta($id, 'beschreibung') ?: ''),
-        'video'            => $video_url ? wp_oembed_get($video_url) : '',
+        'video'            => $video_url ? get_video_embed($video_url) : '',
         'cover'            => $cover_id ? get_media_by_id($cover_id, 'l') : null,
         'cover_klein'      => $cover_id ? get_media_by_id($cover_id, 's') : get_video_thumbnail($video_url),
         'clip'             => $clip_id ? (wp_get_attachment_url($clip_id) ?: '') : '',
         'format'           => carbon_get_post_meta($id, 'format'),
         'galerie'          => $galerie,
-        'farbe'            => get_akzent_hex(carbon_get_post_meta($id, 'farbe')),
+        'entstehung'       => $entstehung,
+        'farbe'            => get_projekt_farbe($id),
     ];
+}
+
+// -> Eingebettetes Video (wird 1 Tag zwischengespeichert, sonst fragt jede Seite zuerst bei YouTube/Vimeo nach)
+function get_video_embed(string $url): string
+{
+    $cache_key = 'video_embed_' . md5($url);
+    $html = get_transient($cache_key);
+    if (!$html) {
+        $html = wp_oembed_get($url) ?: '';
+        if ($html) {
+            set_transient($cache_key, $html, DAY_IN_SECONDS);
+        }
+    }
+    return $html;
 }
 
 // -> Vorschaubild eines YouTube- oder Vimeo-Videos (wird 1 Woche zwischengespeichert)
@@ -134,8 +172,11 @@ function get_next_projekt(int $id): ?array
     }
     $index = array_search($id, $ids, true);
     $next = $ids[($index === false ? 0 : $index + 1) % count($ids)];
+    $cover_id = carbon_get_post_meta($next, 'cover');
+    $bild = $cover_id ? get_media_by_id($cover_id, 'l') : get_video_thumbnail(carbon_get_post_meta($next, 'video_url'));
     return [
         'titel' => get_the_title($next),
         'url'   => get_permalink($next),
+        'bild'  => $bild['src'] ?? '', // wird vorgeladen, damit der Übergang sofort klappt
     ];
 }

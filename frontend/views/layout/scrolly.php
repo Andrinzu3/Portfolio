@@ -4,7 +4,7 @@
 $ids = $args['ids'];
 $anzahl = count($ids);
 ?>
-<div class="scrolly" data-scrolly style="--anzahl: <?= $anzahl ?>">
+<div class="scrolly" data-scrolly>
     <div class="scrolly__buehne">
         <?php foreach ($ids as $i => $id) :
             $p = get_projekt_data($id);
@@ -16,7 +16,7 @@ $anzahl = count($ids);
                     <img class="scrolly__bild" src="<?= esc_url($bild['src']) ?>" alt="" decoding="async">
                 <?php endif; ?>
                 <?php if ($p['clip']) : ?>
-                    <video class="scrolly__clip" data-src="<?= esc_url($p['clip']) ?>" muted loop playsinline preload="none" aria-hidden="true"></video>
+                    <video class="scrolly__clip" data-src="<?= esc_url($p['clip']) ?>" muted loop playsinline disablepictureinpicture disableremoteplayback tabindex="-1" preload="none" aria-hidden="true"></video>
                 <?php endif; ?>
                 <span class="scrolly__nummer br" aria-hidden="true"><?= sprintf('%02d/%02d', $i + 1, $anzahl) ?></span>
                 <span class="scrolly__text">

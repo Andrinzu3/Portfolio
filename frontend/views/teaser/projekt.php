@@ -1,16 +1,11 @@
 <?php
-// -> Projektkachel in der Übersicht
+// -> Kleines Bild unter "Weitere Projekte" auf der Startseite. Klick führt zum Projekt.
+//    Der Titel erscheint am Computer, wenn man mit der Maus darauf geht.
 $p = $args['data'];
-$info = implode(' · ', array_filter([$p['kategorie'], $p['jahr']]));
 ?>
-<a class="teaser" href="<?= esc_url($p['url']) ?>">
+<a class="teaser" href="<?= esc_url($p['url']) ?>" aria-label="<?= esc_attr($p['titel']) ?>" style="--accent: <?= esc_attr($p['farbe']) ?>">
     <?php if ($p['cover_klein']) : ?>
-        <img class="teaser__img dev-img" data-dev src="<?= esc_url($p['cover_klein']['src']) ?>" alt="<?= esc_attr($p['cover_klein']['alt']) ?>" loading="lazy">
-    <?php else : ?>
-        <div class="teaser__img"></div>
+        <img class="teaser__img" src="<?= esc_url($p['cover_klein']['src']) ?>" alt="" loading="lazy" decoding="async">
     <?php endif; ?>
-    <div class="teaser__meta">
-        <span class="teaser__title br"><?= esc_html($p['titel']) ?></span>
-        <?php if ($info) : ?><span class="teaser__info"><?= esc_html($info) ?></span><?php endif; ?>
-    </div>
+    <span class="teaser__title br<?= $p['cover_klein'] ? '' : ' teaser__title--immer' ?>"><?= esc_html($p['titel']) ?></span>
 </a>

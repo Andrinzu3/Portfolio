@@ -29,6 +29,46 @@
             });
         } catch (e) {}
     </script>
+    <script>
+        // -> Smartphone: Höhe einmal messen und festhalten. Sonst ändern sich alle Höhen mitten im Scrollen,
+        //    sobald der Browser (z. B. Firefox) seine Leisten ein- oder ausblendet, und die Seite springt.
+        (function () {
+            if (!window.matchMedia('(hover: none)').matches) return;
+            var html = document.documentElement;
+            var breite = 0;
+            html.classList.add('ist-touch');
+            function messen() {
+                if (Math.abs(window.innerWidth - breite) < 60 || window.innerHeight < 200) return; // nur beim Drehen neu messen
+                breite = window.innerWidth;
+                html.style.setProperty('--vh', window.innerHeight / 100 + 'px');
+            }
+            messen();
+            window.addEventListener('resize', messen);
+        })();
+    </script>
+    <script>
+        // -> Übergang "Nächstes Projekt": nur nach einem Klick auf diesen Link (main.js merkt ihn sich in "az-weiter"),
+        //    bei allen anderen Links wechselt die Seite ganz normal.
+        (function () {
+            var weiter = false;
+            try { weiter = sessionStorage.getItem('az-weiter') === '1'; sessionStorage.removeItem('az-weiter'); } catch (e) {}
+            if (weiter) document.documentElement.classList.add('kommt-weiter');
+            window.addEventListener('pageswap', function (e) {
+                var merker = false;
+                try { merker = sessionStorage.getItem('az-weiter') === '1'; } catch (err) {}
+                if (!e.viewTransition) return;
+                if (merker) document.documentElement.classList.add('geht-uebergang'); // Namen für die alte Seite (main.css)
+                else e.viewTransition.skipTransition();
+            });
+            window.addEventListener('pagereveal', function (e) {
+                if (!e.viewTransition) return;
+                var html = document.documentElement;
+                html.classList.add('mit-uebergang');
+                // Bricht der Browser den Übergang ab, läuft stattdessen die einfache Variante (main.css)
+                e.viewTransition.ready.catch(function () { html.classList.remove('mit-uebergang'); });
+            });
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
