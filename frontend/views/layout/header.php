@@ -1,8 +1,10 @@
 <?php
 $active = get_active_nav();
 $email = get_kontakt()['email']; // aus "Globales"
+$erstes = get_startseite_projekte()['gross'][0] ?? 0; // zuoberst in "Globales", sonst das neueste
 $nav = [
-    'projekte'   => ['Projekte', home_url('/#projekte')],
+    // Führt direkt auf die erste Projektseite, von dort geht es weiter zu allen anderen
+    'projekte'   => ['Projekte', $erstes ? get_permalink($erstes) : home_url('/')],
     'ueber-mich' => ['Über mich', get_page_url_by_template('template-ueber-mich.php')],
     // Öffnet direkt eine neue E-Mail. Ohne E-Mail in "Globales" geht es zum Footer.
     'kontakt'    => ['Kontakt', $email ? 'mailto:' . $email : '#kontakt'],

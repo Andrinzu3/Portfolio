@@ -349,6 +349,7 @@ img, video { display: block; max-width: 100%; }
 .scrolly__szene:hover { color: var(--fg); }
 .scrolly__bild,
 .scrolly__clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scrolly__hinten { display: none; }
 .scrolly__clip { opacity: 0; }
 .scrolly__clip.laeuft { opacity: 1; }
 .scrolly__szene::after { /* dunkler Verlauf, damit die Schrift lesbar bleibt */
@@ -445,7 +446,7 @@ img, video { display: block; max-width: 100%; }
     line-height: 1.05;
     letter-spacing: -0.02em;
 }
-.back-link { font-size: 13px; color: var(--accent); }
+.back-link { font-size: 15px; color: var(--accent); }
 
 /* -> "Nächstes Projekt": gross in der rechten Spalte, unten rechts auf Höhe der Bildunterkante. */
 .projekt-rechts { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; align-self: stretch; }
@@ -459,11 +460,12 @@ img, video { display: block; max-width: 100%; }
     text-align: right;
 }
 .weiter-rechts__titel { font-family: var(--font-title); --groesse: clamp(26px, 2.5vw, 40px); font-size: var(--groesse); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; hyphens: auto; }
-.weiter-rechts__titel.ist-mittel { font-size: calc(var(--groesse) * .8); }
-.weiter-rechts__titel.ist-lang { font-size: max(15px, calc(var(--groesse) * .62)); }
-/* Mit kleinen Bildern daneben: Titel bekommt höchstens 45 % der Spalte, der Rest gehört den Bildern */
-.galerie + .weiter-rechts { flex: none; max-width: 45%; }
-.galerie + .weiter-rechts .weiter-rechts__titel { --groesse: clamp(20px, 1.9vw, 30px); }
+.weiter-rechts__titel.ist-mittel { font-size: calc(var(--groesse) * .9); }
+.weiter-rechts__titel.ist-lang { font-size: max(17px, calc(var(--groesse) * .76)); }
+/* Mit "Weitere Bilder" daneben: beide teilen sich die Spalte */
+.bilder-link { flex: none; max-width: 50%; }
+.bilder-link + .weiter-rechts { max-width: 50%; }
+.bilder-link .weiter-rechts__titel, .bilder-link + .weiter-rechts .weiter-rechts__titel { --groesse: clamp(20px, 1.9vw, 30px); }
 .weiter-rechts:hover { color: var(--fg); }
 .weiter-rechts:hover .weiter-rechts__titel { color: var(--accent); }
 .page-intro__text { margin: 10px 0 0; max-width: 680px; font-size: 17px; line-height: 1.45; color: #A8A49B; }
@@ -476,20 +478,20 @@ img, video { display: block; max-width: 100%; }
     padding: 18px 0;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-    font-size: 14px;
+    font-size: 15px;
 }
 .infobar__inhalt { display: flex; flex-wrap: wrap; gap: 16px 56px; }
 .infobar--inline { margin: 0; padding: 24px 0 0; border-bottom: 0; gap: 16px 48px; }
 .infobar--stack { margin: 0; padding: 0; border: 0; flex-direction: column; gap: 18px; }
 .info { display: flex; flex-direction: column; gap: 6px; }
-.info__label { font-size: 11px; color: var(--muted); }
+.info__label { font-size: 15px; color: var(--muted); }
 .info__value { color: var(--accent); }
 a.info__value { overflow-wrap: anywhere; }
 a.info__value:hover { color: var(--fg); }
 
 .projekt-body {
     display: grid;
-    grid-template-columns: minmax(0, calc(46vh * 16 / 9)) minmax(280px, 1fr); /* Hauptbild max. 46% der Bildschirmhöhe */
+    grid-template-columns: minmax(0, calc(38vh * 16 / 9)) minmax(280px, 1fr); /* Hauptbild max. 38% der Bildschirmhöhe, damit der Footer noch Platz hat */
     gap: 48px;
     align-items: start;
     padding: 32px var(--pad) 32px;
@@ -514,31 +516,62 @@ a.info__value:hover { color: var(--fg); }
 .lead { margin: 0; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.3; font-weight: 500; }
 .body-text, .richtext { font-size: 17px; line-height: 1.65; color: var(--soft); }
 .richtext p { margin: 0 0 1em; }
-.richtext a { color: var(--accent); text-decoration: underline; }
+.richtext a, .projekt-text .lead a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 
-/* -> Galerie: kleine Bilder unten links in der rechten Spalte, ganzes Bild sichtbar (nichts abgeschnitten) */
+/* -> Weitere Bilder. Computer: grosser Link "Weitere Bilder", beim Scrollen kommen die Bilder gross (wie Startseite).
+      Smartphone/Tablet: kleine Bilder (.galerie, siehe unten bei Tablet). */
 .projekt-unten { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-top: auto; }
-.galerie { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 10px; --klein: clamp(52px, 8vh, 84px); }
-.galerie--viele { --klein: clamp(40px, 5.5vh, 60px); gap: 8px; }
+.bilder-link { display: flex; flex-direction: column; gap: 10px; }
+.bilder-link:hover { color: var(--fg); }
+.bilder-link:hover .weiter-rechts__titel { color: var(--accent); }
 .galerie__paar { display: contents; }
-.galerie__item { position: relative; margin: 0; height: var(--klein); }
+.galerie__item { position: relative; margin: 0; }
 .galerie__item img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: cover; background: var(--card); }
-
-/* Schmale Laptops: Bilder über "Nächstes Projekt" statt daneben */
-@media (min-width: 901px) and (max-width: 1180px) {
+@media (min-width: 901px) { .galerie { display: none; } }
+@media (min-width: 901px) and (max-width: 1180px) { /* schmale Laptops: untereinander */
     .projekt-unten { flex-direction: column; align-items: stretch; gap: 20px; }
-    .galerie { flex: none; --klein: clamp(40px, 7vh, 60px); }
-    .galerie + .weiter-rechts { max-width: 100%; }
+    .bilder-link, .bilder-link + .weiter-rechts { max-width: 100%; }
 }
 
-/* Computer: Bild wächst beim Darauffahren nach oben heraus. Die Maus reagiert auf den kleinen Platz (figure),
-   darum kann man von Bild zu Bild fahren. --gross und --schieben setzt main.js, damit nichts aus dem Fenster ragt. */
+.projekt-ablauf { position: relative; }
+.scrolly--bilder { position: relative; z-index: 1; }
+.projekt-seite.mit-footer { display: flex; flex-direction: column; }
+.projekt-seite.mit-footer > .site-footer { margin-top: auto; }
+.scrolly--bilder.scrolly--aktiv, .scrolly--bilder.scrolly--aktiv .ist-dran { pointer-events: none; } /* nur das Bild selbst ist anklickbar, nicht der Rand darum */
+.geht-weg > .scrolly--bilder { visibility: hidden; }
 @media (min-width: 901px) {
-    .galerie__item { cursor: zoom-in; }
-    .galerie__item img { pointer-events: none; transform-origin: 50% 100%; transition: transform .6s cubic-bezier(.25, .6, .25, 1); }
-    .galerie__item:hover, .galerie__item:focus-visible { z-index: 30; outline: none; }
-    .galerie__item:hover img, .galerie__item:focus-visible img { transform: translate(var(--schieben, 0px), calc(-100% - 10px)) scale(var(--gross, 4)); }
+    .single-projekt .projekt-body { padding: 28px var(--pad) 20px; }
+    .single-projekt .site-footer { padding-top: 16px; padding-bottom: 16px; }
 }
+@media (min-width: 901px) and (max-height: 800px) { /* niedrige Fenster: etwas enger, damit Text und Footer Platz haben */
+    .single-projekt .page-intro { padding-bottom: 16px; }
+    .single-projekt .infobar { padding: 14px 0; }
+    .single-projekt .projekt-body { padding-top: 22px; }
+    .single-projekt .projekt-rechts { gap: 24px; }
+    .single-projekt .projekt-text { gap: 14px; }
+}
+.scrolly--bilder .scrolly__szene { background: none; }
+.scrolly--bilder .scrolly__szene::after { content: none; } /* kein Verlauf, hier steht kein Text */
+/* Alle weiteren Bilder auf einer Seite. Mit JavaScript legt main.js sie passend hin (sammlungAnordnen) */
+.sammlung { height: auto; display: flex; flex-wrap: wrap; gap: 12px; padding: 0 var(--pad) 28px; }
+.sammlung__bild { flex: 0 1 auto; height: 40vh; width: auto; max-width: 100%; object-fit: cover; background: var(--card); }
+.sammlung__pfeil { display: none; }
+.scrolly--aktiv .sammlung__pfeil { /* zeigt, dass es weitergeht: Mitte der Seite unter dem Footer, schaukelt mit dem Bild mit */
+    position: absolute;
+    left: 50%;
+    z-index: 5;
+    display: flex;
+    margin-left: -20px;
+    padding: 2px 8px;
+    background: var(--bg);
+    color: var(--accent);
+}
+.sammlung__pfeil.ist-gross { margin-left: -26px; padding: 4px 10px; }
+.sammlung__pfeil.ist-gross svg { width: 32px; height: 32px; }
+.scrolly--aktiv .sammlung { display: block; padding: 0; }
+.scrolly--aktiv .sammlung__bild { position: absolute; max-width: none; pointer-events: auto; will-change: transform, opacity; }
+.projekt-ausklang { display: none; }
+.ist-aktiv > .projekt-ausklang { display: block; }
 
 .next-projekt {
     display: flex;
@@ -564,6 +597,7 @@ a.info__value:hover { color: var(--fg); }
 
     .grain { view-transition-name: korn; }
     .site-header { view-transition-name: kopf; }
+    .geht-uebergang .scrolly--bilder .scrolly__buehne { view-transition-name: alt-streifen; } /* erstes Bild, das unten hereinschaut */
 
     /* Bild: gleicher Name auf beiden Seiten = überblenden an Ort */
     .geht-uebergang .projekt-media__img, .geht-uebergang .projekt-media__video,
@@ -572,12 +606,12 @@ a.info__value:hover { color: var(--fg); }
     /* Texte: alte und neue haben verschiedene Namen, damit der Browser ihre Grösse nicht aneinander anpasst */
     .geht-uebergang .page-intro { view-transition-name: alt-titel; }
     .geht-uebergang .infobar__inhalt { view-transition-name: alt-infos; }
-    .geht-uebergang .galerie { view-transition-name: alt-bilder; }
+    .geht-uebergang .galerie, .geht-uebergang .bilder-link { view-transition-name: alt-bilder; }
     .geht-uebergang .projekt-text { view-transition-name: alt-text; }
     .geht-uebergang .weiter-rechts { view-transition-name: alt-weiter; }
     .kommt-weiter:not(.geht-uebergang) .page-intro { view-transition-name: neu-titel; }
     .kommt-weiter:not(.geht-uebergang) .infobar__inhalt { view-transition-name: neu-infos; }
-    .kommt-weiter:not(.geht-uebergang) .galerie { view-transition-name: neu-bilder; }
+    .kommt-weiter:not(.geht-uebergang) .galerie, .kommt-weiter:not(.geht-uebergang) .bilder-link { view-transition-name: neu-bilder; }
     .kommt-weiter:not(.geht-uebergang) .projekt-text { view-transition-name: neu-text; }
     .kommt-weiter:not(.geht-uebergang) .weiter-rechts { view-transition-name: neu-weiter; }
 
@@ -586,7 +620,13 @@ a.info__value:hover { color: var(--fg); }
     ::view-transition-group(kopf) { z-index: 10; }
     ::view-transition-group(korn) { z-index: 20; }
 
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .5s; }
+    /* Nie auseinanderziehen: Inhalt behält seine echte Grösse, auch wenn auf der neuen Seite noch etwas lädt */
+    ::view-transition-new(neu-titel), ::view-transition-new(neu-infos), ::view-transition-new(neu-bilder), ::view-transition-new(neu-text) { width: 100%; height: 100%; object-fit: none; object-position: left top; }
+    ::view-transition-new(neu-weiter) { width: 100%; height: 100%; object-fit: none; object-position: right top; }
+    /* Hintergrund, Linien und Footer wechseln sofort statt überzublenden: so bleibt der Footer ruhig und nichts scheint doppelt auf */
+    ::view-transition-old(root) { display: none; }
+    ::view-transition-new(root) { animation: none; }
+    ::view-transition-old(alt-streifen) { animation-duration: .35s; }
     ::view-transition-group(projekt-bild),
     ::view-transition-old(projekt-bild),
     ::view-transition-new(projekt-bild) { animation-duration: .9s; animation-timing-function: ease-in-out; }
@@ -625,6 +665,9 @@ a.info__value:hover { color: var(--fg); }
 @keyframes bild-ein { from { opacity: 0; } }
 .projekt-media__video { background-size: cover; background-position: center; }
 
+/* -> Impressum am Schluss jedes Projekts: nur Smartphone/Tablet (siehe unten), sonst zeigt es der Footer */
+.projekt-impressum { display: none; }
+
 /* -> Entstehung: Grundzustand = Bild und Text pro Schritt. main.js setzt .entstehung--aktiv:
       Bild klebt links (Handy: oben), die Texte ziehen vorbei. */
 .entstehung { padding: 48px var(--pad) 72px; border-top: 1px solid var(--line); }
@@ -658,7 +701,7 @@ a.info__value:hover { color: var(--fg); }
 .about__portrait figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 15px; color: var(--accent); }
 .about__text { flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .about__text .lead { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.35; max-width: 820px; }
-.about__text .body-text { margin: 0; max-width: 640px; }
+.about__text .body-text { margin: 0; max-width: 820px; }
 .about__text .infobar--inline { border-top: 1px solid var(--line); }
 
 .station {
@@ -666,13 +709,25 @@ a.info__value:hover { color: var(--fg); }
     flex-wrap: wrap;
     align-items: baseline;
     gap: 8px 32px;
-    padding: 16px 0;
+    padding: 14px 0;
     border-top: 1px solid var(--line);
 }
-.split__content .station:first-child { margin-top: -16px; border-top: 0; }
-.station__zeit { flex: 0 0 140px; font-size: 14px; color: var(--accent); }
-.station__titel { flex: 1 1 300px; font-family: var(--font-title); font-size: 18px; font-weight: 700; }
-.station__ort { flex: 0 1 240px; font-size: 14px; color: var(--muted); }
+.werdegang { margin-top: 4px; padding-top: 24px; border-top: 1px solid var(--line); }
+.werdegang .label { margin-bottom: 8px; }
+.werdegang .label + .station { border-top: 0; }
+.station__zeit { flex: 0 0 150px; font-size: 15px; color: var(--accent); }
+.station__art { flex: 0 0 110px; font-size: 15px; color: var(--soft); }
+.station__titel { flex: 1 1 260px; font-family: var(--font-title); font-size: 17px; font-weight: 700; }
+.station__ort { flex: 0 1 240px; font-size: 15px; color: var(--muted); }
+@media (min-width: 901px) { /* Computer: Porträt bleibt neben dem Werdegang stehen, darunter ist es so nicht leer */
+    .about { flex-wrap: nowrap; padding-bottom: 48px; }
+    .about__portrait { position: sticky; top: 100px; flex: 0 0 clamp(260px, 24vw, 380px); }
+}
+@media (min-width: 701px) { /* Computer: alles auf einer Zeile */
+    .station { flex-wrap: nowrap; gap: 24px; }
+    .station__titel { flex: 1 1 0; min-width: 0; }
+    .station__ort { flex: 0 0 26%; }
+}
 
 /* -> Impressum */
 .adresse { font-style: normal; font-size: 18px; line-height: 1.5; }
@@ -745,11 +800,15 @@ a.info__value:hover { color: var(--fg); }
     .projekt-folge { border-top: 1px solid var(--line); padding-top: 28px; }
     /* Kein Link nötig, das nächste Projekt kommt von selbst (nur als Reserve, falls das Nachladen nicht klappt) */
     .endlos .weiter-rechts, .endlos .next-projekt { display: none; }
+    .endlos .projekt-impressum { display: block; width: max-content; padding: 12px var(--pad) 28px; font-size: 15px; color: var(--muted); }
     .endlos .projekt-unten:not(:has(.galerie)) { display: none; }
     .site-footer { overflow-anchor: none; }
     .von-unten { opacity: 0; transform: translateY(60px); transition: opacity .8s ease, transform .9s cubic-bezier(.15, .7, .2, 1); }
     .von-unten.ist-da { opacity: 1; transform: none; }
-    .galerie + .weiter-rechts { max-width: 100%; }
+    .galerie { display: flex; min-width: 0; }
+    .bilder-link, .scrolly--bilder, .ist-aktiv > .projekt-ausklang { display: none; }
+    .projekt-ablauf .projekt-seite { transform: none !important; min-height: 0 !important; }
+    .bilder-link + .weiter-rechts { max-width: 100%; }
     .weiter-rechts--lang { display: none; } /* auf langen Seiten steht der grosse Link ganz unten */
 }
 
@@ -780,7 +839,7 @@ a.info__value:hover { color: var(--fg); }
     }
     .filmstreifen__ich.ist-sichtbar { opacity: 1; transform: none; }
     .filmstreifen__ich:not(.ist-sichtbar) .filmstreifen__ich-text { pointer-events: none; } /* unsichtbar = nicht anklickbar */
-    .filmstreifen__ich img { height: 175px; } /* Streifen ca. 100 px hoch -> Person etwas grösser, Kopf ragt darüber */
+    .filmstreifen__ich img { height: 175px; max-width: 50vw; object-fit: contain; object-position: left bottom; } /* Streifen ca. 100 px hoch -> Person etwas grösser, Kopf ragt darüber */
     .filmstreifen__ich-text { font-size: 16px; bottom: 108px; } /* knapp über dem Streifen (ca. 100 px hoch) */
     .ring { border-width: 1.5px; } /* Ringe auf dem Handy etwas dünner */
     .grain { mix-blend-mode: normal; opacity: 0.08; } /* Korn ohne Mischen: viel schneller auf dem Handy */
@@ -788,6 +847,9 @@ a.info__value:hover { color: var(--fg); }
     .section--titel { padding-bottom: 0; }
     .scrolly--aktiv { margin-top: 0; }
     .scrolly__text { bottom: 44px; }
+    /* Ganzes Bild in voller Breite statt nur die Mitte, dahinter dasselbe Bild weich und dunkel */
+    .scrolly__hinten { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .45; }
+    .scrolly__bild { object-fit: contain; object-position: 50% 34%; }
     .scrolly__info { font-size: 15px; }
     .split { padding-top: 32px; padding-bottom: 32px; gap: 20px; }
     .page-intro { padding-top: 8px; padding-bottom: 24px; }
@@ -809,6 +871,6 @@ a.info__value:hover { color: var(--fg); }
     .hero__grow, .filmstreifen__band,
     .intro-logo .wm-a, .intro-logo .wm-z, .intro-logo .wm-rest { animation: none; opacity: 1; }
     .intro-logo .wm-logo-z { display: none; }
-    .galerie__item img, .teaser__img { transition: none; }
+    .teaser__img { transition: none; }
     html { scroll-behavior: auto; }
 }

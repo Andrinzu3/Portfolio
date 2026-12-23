@@ -14,5 +14,5 @@ register_post_type('projekt', [
     'menu_icon'     => 'dashicons-camera',
     'menu_position' => 5,
     'rewrite'       => ['slug' => 'projekte'],
-    'supports'      => ['title', 'page-attributes'], // page-attributes = Reihenfolge festlegen
+    'supports'      => ['title'],
 ]);

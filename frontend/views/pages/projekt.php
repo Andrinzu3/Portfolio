@@ -1,7 +1,6 @@
 <?php
 $p = $args['data'];
 $next = get_next_projekt($p['id']);
-$lang = count($p['entstehung']) > 1; // unter dem ersten Teil kommt noch mehr
 $poster = $p['cover'] ?: $p['cover_klein'];
 // -> Je länger der Titel des nächsten Projekts (oder sein längstes Wort), desto kleiner die Schrift
 $titel_klasse = '';
@@ -23,6 +22,9 @@ $infos = array_filter([
     'Format'      => $p['format'],
 ]);
 ?>
+<?php // Computer: Diese Seite scrollt nach oben weg, dann kommt eine Seite mit allen weiteren Bildern, danach ist sie wieder da (main.js) ?>
+<div class="projekt-ablauf">
+<div class="projekt-seite">
 <section class="page-intro">
     <a class="back-link br" href="<?= esc_url(home_url('/#projekte')) ?>">Alle Projekte</a>
     <h1 class="projekt-title"><span class="br"><?= esc_html($p['titel']) ?></span></h1>
@@ -54,12 +56,12 @@ $infos = array_filter([
         <?php if ($p['lead'] || trim(strip_tags($p['beschreibung']))) : ?>
             <div class="projekt-text">
                 <h2 class="label">Über das Projekt</h2>
-                <?php if ($p['lead']) : ?><p class="lead"><?= esc_html($p['lead']) ?></p><?php endif; ?>
+                <?php if ($p['lead']) : ?><p class="lead"><?= wp_kses_post(text_verlinken(esc_html($p['lead']))) ?></p><?php endif; ?>
                 <div class="richtext"><?= wp_kses_post($p['beschreibung']) ?></div>
             </div>
         <?php endif; ?>
         <div class="projekt-unten">
-            <?php if ($p['galerie']) : // Computer: klein neben "Nächstes Projekt", mit der Maus darauf werden sie gross ?>
+            <?php if ($p['galerie']) : // Smartphone/Tablet: kleine Bilder. Computer: grosser Link, die Bilder kommen beim Scrollen ?>
                 <div class="galerie<?= count($p['galerie']) > 6 ? ' galerie--viele' : '' ?>" data-galerie>
                     <?php foreach (array_chunk($p['galerie'], 2) as $paar) : // Smartphone: immer zwei nebeneinander ?>
                         <div class="galerie__paar">
@@ -73,9 +75,14 @@ $infos = array_filter([
                         </div>
                     <?php endforeach; ?>
                 </div>
+                <?php $bilder_zahl = count($p['galerie']); ?>
+                <a class="bilder-link" href="#bilder" data-bilder-link>
+                    <span class="label"><?= $bilder_zahl === 1 ? '1 Bild' : $bilder_zahl . ' Bilder' ?></span>
+                    <span class="weiter-rechts__titel br"><?= $bilder_zahl === 1 ? 'Weiteres Bild' : 'Weitere Bilder' ?></span>
+                </a>
             <?php endif; ?>
             <?php if ($next) : // unten rechts, auf Höhe der Bildunterkante ?>
-                <a class="weiter-rechts<?= $lang ? ' weiter-rechts--lang' : '' ?>" data-weiter data-bild="<?= esc_url($next['bild']) ?>" href="<?= esc_url($next['url']) ?>">
+                <a class="weiter-rechts" data-weiter data-bild="<?= esc_url($next['bild']) ?>" href="<?= esc_url($next['url']) ?>">
                     <span class="label">Nächstes Projekt</span>
                     <span class="weiter-rechts__titel br<?= $titel_klasse ?>"><?= esc_html($next['titel']) ?></span>
                 </a>
@@ -83,14 +90,22 @@ $infos = array_filter([
         </div>
     </div>
 </section>
- 
-<?php if (count($p['entstehung']) > 1) : ?>
-    <?php get_template_part('frontend/views/layout/entstehung', null, ['schritte' => $p['entstehung']]) ?>
+</div>
+
+<?php if ($p['galerie']) : // eine Seite mit allen weiteren Bildern, Anordnung und Animation: scrollyStarten() in main.js ?>
+    <div id="bilder" class="scrolly scrolly--bilder" data-scrolly data-nur-bilder>
+        <div class="scrolly__buehne">
+            <div class="scrolly__szene sammlung" data-szene>
+                <?php foreach ($p['galerie'] as $g) : ?>
+                    <img class="sammlung__bild" data-r="<?= esc_attr(round($g['verhaeltnis'], 4)) ?>" src="<?= esc_url($g['gross']) ?>" alt="<?= esc_attr($g['alt']) ?>" loading="lazy" decoding="async">
+                <?php endforeach; ?>
+            </div>
+            <span class="sammlung__pfeil" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M12 4v15M5 12.5l7 7 7-7"/></svg></span>
+        </div>
+    </div>
+    <div class="projekt-ausklang" aria-hidden="true"></div>
 <?php endif; ?>
+</div>
  
-<?php if ($next && $lang) : // unten nur auf langen Seiten nochmals ?>
-    <a class="next-projekt" data-weiter data-bild="<?= esc_url($next['bild']) ?>" href="<?= esc_url($next['url']) ?>">
-        <span class="label">Nächstes Projekt</span>
-        <span class="next-projekt__title"><span class="br"><?= esc_html($next['titel']) ?></span></span>
-    </a>
-<?php endif; ?>
+<?php // Smartphone: Weil dort immer gleich das nächste Projekt folgt, steht der Link zum Impressum am Schluss jedes Projekts ?>
+<a class="projekt-impressum" href="<?= esc_url(get_page_url_by_template('template-impressum.php')) ?>">Impressum &amp; Datenschutz</a>

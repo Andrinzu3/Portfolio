@@ -5,6 +5,9 @@ use Carbon_Fields\Field;
 // -> Konfiguration der verschiedenen Module
 Container::make('post_meta', 'Module')
     ->where('post_type', '=', 'page')
+    // Nur auf gewöhnlichen Seiten: Startseite, Über mich und Impressum haben eigene Felder
+    ->where('post_template', '=', 'default')
+    ->where('post_id', '!=', (int) get_option('page_on_front'))
     ->add_fields([
         Field::make('complex', 'modules', 'Module')
             // -> example

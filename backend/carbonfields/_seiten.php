@@ -6,26 +6,43 @@ use Carbon_Fields\Field;
 Container::make('post_meta', 'Über mich')
     ->where('post_template', '=', 'template-ueber-mich.php')
     ->add_fields([
-        Field::make('image', 'portraet', 'Porträt')->set_width(50),
-        Field::make('text', 'ort', 'Ort (unter dem Porträt)')->set_width(50),
+        Field::make('image', 'portraet', 'Porträt'),
         Field::make('textarea', 'lead', 'Einleitung (gross)')
             ->set_rows(3),
         Field::make('textarea', 'text', 'Text')
             ->set_rows(5),
-        Field::make('complex', 'fakten', 'Infos')
-            ->set_layout('tabbed-horizontal')
-            ->add_fields([
-                Field::make('text', 'label', 'Bezeichnung')->set_width(50),
-                Field::make('text', 'wert', 'Wert')->set_width(50),
-            ]),
         Field::make('complex', 'werdegang', 'Werdegang')
-            ->set_layout('tabbed-vertical')
+            ->set_help_text('Die Reihenfolge ist egal: Beim Speichern wird automatisch nach Datum sortiert, das Neuste zuoberst. Zum Bearbeiten auf eine Station klicken.')
+            ->set_layout('grid')
+            ->set_collapsed(true)
+            ->setup_labels(['plural_name' => 'Stationen', 'singular_name' => 'Station'])
             ->add_fields([
-                Field::make('text', 'zeit', 'Zeit')->set_width(25),
-                Field::make('text', 'titel', 'Titel')->set_width(45),
-                Field::make('text', 'ort', 'Ort / Firma')->set_width(30),
+                Field::make('text', 'zeit', 'Zeit')
+                    ->set_attribute('placeholder', '09.2024–heute')
+                    ->set_help_text('Monat.Jahr, z. B. 09.2024–heute oder 08.2022–07.2023')
+                    ->set_width(50),
+                Field::make('select', 'art', 'Art')
+                    ->set_options([
+                        ''              => 'Bitte wählen',
+                        'Beruf'         => 'Beruf',
+                        'Praktikum'     => 'Praktikum',
+                        'Studium'       => 'Studium',
+                        'Ausbildung'    => 'Ausbildung',
+                        'Weiterbildung' => 'Weiterbildung',
+                        'Schule'        => 'Schule',
+                        'Dienst'        => 'Dienst (Militär, Zivildienst)',
+                        'Reise'         => 'Reise',
+                    ])
+                    ->set_help_text('Steht auf der Website neben der Zeit.')
+                    ->set_width(50),
+                Field::make('text', 'titel', 'Titel')
+                    ->set_attribute('placeholder', 'Ausbildung oder Stelle')
+                    ->set_width(60),
+                Field::make('text', 'ort', 'Ort / Firma')
+                    ->set_attribute('placeholder', 'Schule oder Firma')
+                    ->set_width(40),
             ])
-            ->set_header_template('<%- zeit %> <%- titel %>'),
+            ->set_header_template('<%- zeit || "Neue Station" %><% if (art) { %>  ·  <%- art %><% } %><% if (titel) { %>  ·  <%- titel %><% } %><% if (ort) { %>  ·  <%- ort %><% } %>'),
     ]);
 
 // -> Felder für die Seite mit dem Template "Impressum"

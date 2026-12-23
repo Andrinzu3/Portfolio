@@ -35,6 +35,41 @@ function get_startseite_projekte(int $anzahl = 3): array
     ];
 }
 
+// -> Adressen im Text automatisch anklickbar machen: https://…, www.…, E-Mail und auch nur "beispiel.ch".
+//    Angezeigt wird die Adresse kurz (ohne https:// und www.), fremde Seiten öffnen in einem neuen Tab.
+function text_verlinken(string $html): string
+{
+    // 1. Adressen ohne https:// und www. (bestehende Links und HTML-Tags bleiben unberührt)
+    $teile = preg_split('~(<a\b.*?</a>|<[^>]+>)~isu', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if ($teile === false) {
+        return $html;
+    }
+    foreach ($teile as $i => $teil) {
+        if ($i % 2 === 0) {
+            $teile[$i] = preg_replace(
+                '~(?<![\w@./:-])((?!www\.)(?:[\p{L}\d-]+\.)+(?:ch|li|de|at|com|org|net|io|app|tv)(?![\w-]|\.\w)(?:/[^\s<]*[^\s<.,;:!?)\]"\'])?)~iu',
+                '<a href="https://$1">$1</a>',
+                $teil
+            ) ?? $teil;
+        }
+    }
+    // 2. https://, www. und E-Mail-Adressen erkennt WordPress selbst
+    $html = make_clickable(implode('', $teile));
+
+    // 3. Anzeige kürzen und fremde Seiten in neuem Tab öffnen
+    return preg_replace_callback('~<a\b([^>]*)>(.*?)</a>~isu', function ($m) {
+        [, $attribute, $text] = $m;
+        if (preg_match('~^\s*(https?://|www\.)\S+\s*$~i', $text)) {
+            $text = rtrim(preg_replace('~^\s*(https?://)?(www\.)?~i', '', trim($text)), '/');
+        }
+        if (preg_match('~href=["\'](https?:)?//([^/"\']+)~i', $attribute, $ziel)
+            && strcasecmp($ziel[2], (string) wp_parse_url(home_url(), PHP_URL_HOST)) !== 0) {
+            $attribute = preg_replace('~\s(target|rel)=(["\']).*?\2~i', '', $attribute) . ' target="_blank" rel="noopener"';
+        }
+        return '<a' . $attribute . '>' . $text . '</a>';
+    }, $html) ?? $html;
+}
+
 // -> Akzentfarbe eines Projekts, automatisch verteilt (orange, blau, grün, orange ...).
 //    Die drei grossen Projekte haben immer drei verschiedene Farben. Die übrigen werden vom
 //    ältesten zum neuesten durchgezählt, so ändert ein neues Projekt die Farben der anderen möglichst nicht.
@@ -71,29 +106,18 @@ function get_projekt_data(int $id): array
 
     $cover_id = carbon_get_post_meta($id, 'cover');
     $video_url = carbon_get_post_meta($id, 'video_url');
-    $clip_id = (int) carbon_get_post_meta($id, 'clip');
 
     $galerie = [];
-    foreach ((array) carbon_get_post_meta($id, 'galerie') as $item) {
-        $bild_id = (int) ($item['bild'] ?? 0);
+    foreach ((array) carbon_get_post_meta($id, 'bilder') as $bild_id) {
+        $bild_id = (int) $bild_id;
         $bild = $bild_id ? (wp_get_attachment_image_src($bild_id, 'large') ?: wp_get_attachment_image_src($bild_id, 'full')) : false;
         if ($bild) {
             $galerie[] = [
                 'src' => $bild[0],
+                'gross' => wp_get_attachment_image_url($bild_id, 'l') ?: $bild[0], // grosse Ansicht am Computer (1800 px, wie das Titelbild)
                 'verhaeltnis' => ($bild[1] && $bild[2]) ? $bild[1] / $bild[2] : 1.5, // Breite durch Höhe
                 'alt' => get_post_meta($bild_id, '_wp_attachment_image_alt', true) ?: '',
             ];
-        }
-    }
-
-    // -> Schritte für "Entstehung": nur vollständige (Bild und Titel oder Text)
-    $entstehung = [];
-    foreach ((array) carbon_get_post_meta($id, 'entstehung') as $schritt) {
-        $bild_id = (int) ($schritt['bild'] ?? 0);
-        $titel = trim($schritt['titel'] ?? '');
-        $text = trim($schritt['text'] ?? '');
-        if ($bild_id && ($titel || $text)) {
-            $entstehung[] = ['bild' => get_media_by_id($bild_id, 'l'), 'titel' => $titel, 'text' => $text];
         }
     }
 
@@ -106,14 +130,12 @@ function get_projekt_data(int $id): array
         'rolle'            => carbon_get_post_meta($id, 'rolle'),
         'kontext'          => carbon_get_post_meta($id, 'kontext'),
         'lead'             => carbon_get_post_meta($id, 'beschreibung_lead'),
-        'beschreibung'     => wpautop(carbon_get_post_meta($id, 'beschreibung') ?: ''),
+        'beschreibung'     => text_verlinken(wpautop(carbon_get_post_meta($id, 'beschreibung') ?: '')),
         'video'            => $video_url ? get_video_embed($video_url) : '',
         'cover'            => $cover_id ? get_media_by_id($cover_id, 'l') : null,
         'cover_klein'      => $cover_id ? get_media_by_id($cover_id, 's') : get_video_thumbnail($video_url),
-        'clip'             => $clip_id ? (wp_get_attachment_url($clip_id) ?: '') : '',
         'format'           => carbon_get_post_meta($id, 'format'),
         'galerie'          => $galerie,
-        'entstehung'       => $entstehung,
         'farbe'            => get_projekt_farbe($id),
     ];
 }
@@ -180,3 +202,20 @@ function get_next_projekt(int $id): ?array
         'bild'  => $bild['src'] ?? '', // wird vorgeladen, damit der Übergang sofort klappt
     ];
 }
+
+// -> Einmalig: Bilder aus dem alten Feld "Weitere Bilder" ins neue übernehmen
+add_action('admin_init', function () {
+    if (get_option('az_bilder_uebernommen')) {
+        return;
+    }
+    foreach (get_posts(['post_type' => 'projekt', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']) as $id) {
+        $alt = [];
+        for ($i = 0; $bild = (int) get_post_meta($id, "_galerie|bild|$i|0|value", true); $i++) {
+            $alt[] = $bild;
+        }
+        if ($alt && !carbon_get_post_meta($id, 'bilder')) {
+            carbon_set_post_meta($id, 'bilder', array_values(array_unique($alt)));
+        }
+    }
+    update_option('az_bilder_uebernommen', 1);
+});
