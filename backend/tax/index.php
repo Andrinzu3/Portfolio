@@ -8,5 +8,5 @@
 */
 
 add_action('init', function () {
-     require_once __DIR__ . '/_projekt_kategorie.php';
+    // Zurzeit keine Taxonomien
 }, 0);

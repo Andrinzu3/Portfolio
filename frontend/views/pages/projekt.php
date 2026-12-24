@@ -15,7 +15,6 @@ if ($next) {
     }
 }
 $infos = array_filter([
-    'Kategorie'   => $p['kategorie'],
     'Jahr'        => $p['jahr'],
     'Meine Rolle' => $p['rolle'],
     'Kontext'     => $p['kontext'],
@@ -27,7 +26,7 @@ $infos = array_filter([
 <div class="projekt-seite">
 <section class="page-intro">
     <a class="back-link br" href="<?= esc_url(home_url('/#projekte')) ?>">Alle Projekte</a>
-    <h1 class="projekt-title"><span class="br"><?= esc_html($p['titel']) ?></span></h1>
+    <h1 class="projekt-title"><span><?= esc_html($p['titel']) ?></span></h1>
 </section>
  
 <?php if ($infos) : ?>
@@ -61,7 +60,7 @@ $infos = array_filter([
             </div>
         <?php endif; ?>
         <div class="projekt-unten">
-            <?php if ($p['galerie']) : // Smartphone/Tablet: kleine Bilder. Computer: grosser Link, die Bilder kommen beim Scrollen ?>
+            <?php if ($p['galerie']) : // Smartphone/Tablet: kleine Bilder. Computer: Link über dem Footer, die Bilder kommen beim Scrollen ?>
                 <div class="galerie<?= count($p['galerie']) > 6 ? ' galerie--viele' : '' ?>" data-galerie>
                     <?php foreach (array_chunk($p['galerie'], 2) as $paar) : // Smartphone: immer zwei nebeneinander ?>
                         <div class="galerie__paar">
@@ -75,16 +74,16 @@ $infos = array_filter([
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <?php $bilder_zahl = count($p['galerie']); ?>
+                <?php // Computer: main.js setzt diesen Link mit dem Pfeil in die Mitte über den Footer ?>
                 <a class="bilder-link" href="#bilder" data-bilder-link>
-                    <span class="label"><?= $bilder_zahl === 1 ? '1 Bild' : $bilder_zahl . ' Bilder' ?></span>
-                    <span class="weiter-rechts__titel br"><?= $bilder_zahl === 1 ? 'Weiteres Bild' : 'Weitere Bilder' ?></span>
+                    <span class="bilder-link__text"><?= count($p['galerie']) === 1 ? 'Weiteres Bild' : 'Weitere Bilder' ?></span>
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v15M5 12.5l7 7 7-7"/></svg>
                 </a>
             <?php endif; ?>
             <?php if ($next) : // unten rechts, auf Höhe der Bildunterkante ?>
                 <a class="weiter-rechts" data-weiter data-bild="<?= esc_url($next['bild']) ?>" href="<?= esc_url($next['url']) ?>">
                     <span class="label">Nächstes Projekt</span>
-                    <span class="weiter-rechts__titel br<?= $titel_klasse ?>"><?= esc_html($next['titel']) ?></span>
+                    <span class="weiter-rechts__titel<?= $titel_klasse ?>"><?= esc_html($next['titel']) ?></span>
                 </a>
             <?php endif; ?>
         </div>
@@ -92,16 +91,11 @@ $infos = array_filter([
 </section>
 </div>
 
-<?php if ($p['galerie']) : // eine Seite mit allen weiteren Bildern, Anordnung und Animation: scrollyStarten() in main.js ?>
-    <div id="bilder" class="scrolly scrolly--bilder" data-scrolly data-nur-bilder>
-        <div class="scrolly__buehne">
-            <div class="scrolly__szene sammlung" data-szene>
-                <?php foreach ($p['galerie'] as $g) : ?>
-                    <img class="sammlung__bild" data-r="<?= esc_attr(round($g['verhaeltnis'], 4)) ?>" src="<?= esc_url($g['gross']) ?>" alt="<?= esc_attr($g['alt']) ?>" loading="lazy" decoding="async">
-                <?php endforeach; ?>
-            </div>
-            <span class="sammlung__pfeil" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M12 4v15M5 12.5l7 7 7-7"/></svg></span>
-        </div>
+<?php if ($p['galerie']) : // eine Seite mit allen weiteren Bildern, Anordnung und Animation: initSammlung() in main.js ?>
+    <div id="bilder" class="sammlung">
+        <?php foreach ($p['galerie'] as $g) : ?>
+            <img class="sammlung__bild" data-r="<?= esc_attr(round($g['verhaeltnis'], 4)) ?>" src="<?= esc_url($g['gross']) ?>" alt="<?= esc_attr($g['alt']) ?>" loading="lazy" decoding="async">
+        <?php endforeach; ?>
     </div>
     <div class="projekt-ausklang" aria-hidden="true"></div>
 <?php endif; ?>

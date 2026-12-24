@@ -7,5 +7,5 @@ $p = $args['data'];
     <?php if ($p['cover_klein']) : ?>
         <img class="teaser__img" src="<?= esc_url($p['cover_klein']['src']) ?>" alt="" loading="lazy" decoding="async">
     <?php endif; ?>
-    <span class="teaser__title br<?= $p['cover_klein'] ? '' : ' teaser__title--immer' ?>"><?= esc_html($p['titel']) ?></span>
+    <span class="teaser__title<?= $p['cover_klein'] ? '' : ' teaser__title--immer' ?>"><?= esc_html($p['titel']) ?></span>
 </a>

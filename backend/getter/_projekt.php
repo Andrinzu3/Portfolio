@@ -101,9 +101,6 @@ function get_projekt_datum(int $id): string
 // -> Alle Daten eines Projekts für das Frontend
 function get_projekt_data(int $id): array
 {
-    $terms = get_the_terms($id, 'projekt_kategorie');
-    $kategorie = ($terms && !is_wp_error($terms)) ? $terms[0]->name : '';
-
     $cover_id = carbon_get_post_meta($id, 'cover');
     $video_url = carbon_get_post_meta($id, 'video_url');
 
@@ -125,7 +122,6 @@ function get_projekt_data(int $id): array
         'id'               => $id,
         'titel'            => get_the_title($id),
         'url'              => get_permalink($id),
-        'kategorie'        => $kategorie,
         'jahr'             => substr(get_projekt_datum($id), 0, 4),
         'rolle'            => carbon_get_post_meta($id, 'rolle'),
         'kontext'          => carbon_get_post_meta($id, 'kontext'),
@@ -143,10 +139,12 @@ function get_projekt_data(int $id): array
 // -> Eingebettetes Video (wird 1 Tag zwischengespeichert, sonst fragt jede Seite zuerst bei YouTube/Vimeo nach)
 function get_video_embed(string $url): string
 {
-    $cache_key = 'video_embed_' . md5($url);
+    $cache_key = 'video_embed2_' . md5($url);
     $html = get_transient($cache_key);
     if (!$html) {
         $html = wp_oembed_get($url) ?: '';
+        // YouTube: Variante ohne Cookies, solange niemand auf Abspielen klickt
+        $html = str_replace('www.youtube.com/embed/', 'www.youtube-nocookie.com/embed/', $html);
         if ($html) {
             set_transient($cache_key, $html, DAY_IN_SECONDS);
         }
@@ -202,20 +200,3 @@ function get_next_projekt(int $id): ?array
         'bild'  => $bild['src'] ?? '', // wird vorgeladen, damit der Übergang sofort klappt
     ];
 }
-
-// -> Einmalig: Bilder aus dem alten Feld "Weitere Bilder" ins neue übernehmen
-add_action('admin_init', function () {
-    if (get_option('az_bilder_uebernommen')) {
-        return;
-    }
-    foreach (get_posts(['post_type' => 'projekt', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']) as $id) {
-        $alt = [];
-        for ($i = 0; $bild = (int) get_post_meta($id, "_galerie|bild|$i|0|value", true); $i++) {
-            $alt[] = $bild;
-        }
-        if ($alt && !carbon_get_post_meta($id, 'bilder')) {
-            carbon_set_post_meta($id, 'bilder', array_values(array_unique($alt)));
-        }
-    }
-    update_option('az_bilder_uebernommen', 1);
-});

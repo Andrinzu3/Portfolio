@@ -1,4 +1,5 @@
 @import url('./_resets.css');
+@import url('./_fonts.css');
 
 /* ==========================================================
    Portfolio Andrin Zünd
@@ -38,7 +39,7 @@ img, video { display: block; max-width: 100%; }
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* -> Eckige Klammern um farbige Texte und Titel */
+/* -> Eckige Klammern nur um farbige Texte, nie um weisse */
 .br::before, .label::before { content: '['; }
 .br::after, .label::after { content: ']'; }
 
@@ -268,12 +269,10 @@ img, video { display: block; max-width: 100%; }
 }
 
 /* -> Nie Play-, Stopp- oder Bild-im-Bild-Symbole über den Videos zeigen */
-.filmstreifen video, .scrolly__clip { pointer-events: none; }
+.filmstreifen video { pointer-events: none; }
 .filmstreifen video::-webkit-media-controls,
 .filmstreifen video::-webkit-media-controls-start-playback-button,
-.filmstreifen video::-webkit-media-controls-overlay-play-button,
-.scrolly__clip::-webkit-media-controls,
-.scrolly__clip::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; appearance: none; opacity: 0 !important; }
+.filmstreifen video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; appearance: none; opacity: 0 !important; }
 
 /* -> Handy: Bewegung macht main.js, nur das Video in der Mitte spielt, die anderen sind Standbilder */
 .filmstreifen--touch { position: relative; touch-action: pan-y; } /* waagrecht schieben, senkrecht scrollen */
@@ -347,11 +346,8 @@ img, video { display: block; max-width: 100%; }
     background: var(--card);
 }
 .scrolly__szene:hover { color: var(--fg); }
-.scrolly__bild,
-.scrolly__clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scrolly__bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scrolly__hinten { display: none; }
-.scrolly__clip { opacity: 0; }
-.scrolly__clip.laeuft { opacity: 1; }
 .scrolly__szene::after { /* dunkler Verlauf, damit die Schrift lesbar bleibt */
     content: '';
     position: absolute;
@@ -397,7 +393,7 @@ img, video { display: block; max-width: 100%; }
 .scrolly--aktiv .scrolly__szene { position: absolute; inset: 0; height: auto; margin: 0; opacity: 0; pointer-events: none; will-change: transform, opacity; }
 .scrolly--aktiv .scrolly__szene.zu-sehen { opacity: 1; }
 .ist-touch .scrolly--aktiv .scrolly__text { bottom: calc(44px + var(--luft)); }
-.scrolly--aktiv .scrolly__bild, .scrolly--aktiv .scrolly__clip, .scrolly--aktiv .scrolly__text { will-change: transform; }
+.scrolly--aktiv .scrolly__bild, .scrolly--aktiv .scrolly__text { will-change: transform; }
 .scrolly--aktiv .scrolly__szene.ist-dran { pointer-events: auto; }
 .section-title--klein { margin-bottom: 24px; font-size: clamp(20px, 1.8vw, 26px); }
 /* -> Weitere Projekte: nur kleine Bilder, Titel erst beim Darauffahren */
@@ -462,13 +458,8 @@ img, video { display: block; max-width: 100%; }
 .weiter-rechts__titel { font-family: var(--font-title); --groesse: clamp(26px, 2.5vw, 40px); font-size: var(--groesse); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; hyphens: auto; }
 .weiter-rechts__titel.ist-mittel { font-size: calc(var(--groesse) * .9); }
 .weiter-rechts__titel.ist-lang { font-size: max(17px, calc(var(--groesse) * .76)); }
-/* Mit "Weitere Bilder" daneben: beide teilen sich die Spalte */
-.bilder-link { flex: none; max-width: 50%; }
-.bilder-link + .weiter-rechts { max-width: 50%; }
-.bilder-link .weiter-rechts__titel, .bilder-link + .weiter-rechts .weiter-rechts__titel { --groesse: clamp(20px, 1.9vw, 30px); }
 .weiter-rechts:hover { color: var(--fg); }
 .weiter-rechts:hover .weiter-rechts__titel { color: var(--accent); }
-.page-intro__text { margin: 10px 0 0; max-width: 680px; font-size: 17px; line-height: 1.45; color: #A8A49B; }
 
 .infobar {
     display: flex;
@@ -518,27 +509,27 @@ a.info__value:hover { color: var(--fg); }
 .richtext p { margin: 0 0 1em; }
 .richtext a, .projekt-text .lead a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 
-/* -> Weitere Bilder. Computer: grosser Link "Weitere Bilder", beim Scrollen kommen die Bilder gross (wie Startseite).
+/* -> Weitere Bilder. Computer: Link "Weitere Bilder" mit Pfeil in der Mitte über dem Footer, beim Scrollen kommen die Bilder gross (wie Startseite).
       Smartphone/Tablet: kleine Bilder (.galerie, siehe unten bei Tablet). */
 .projekt-unten { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-top: auto; }
-.bilder-link { display: flex; flex-direction: column; gap: 10px; }
-.bilder-link:hover { color: var(--fg); }
-.bilder-link:hover .weiter-rechts__titel { color: var(--accent); }
+.bilder-link { display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--font-title); font-size: 17px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.bilder-link svg { width: 24px; height: 24px; color: var(--accent); }
+.site-footer > .bilder-link { position: absolute; left: 0; right: 0; width: max-content; margin: 0 auto; bottom: calc(100% + 10px); transition: opacity .3s ease; } /* direkt über dem Footer */
+.site-footer > .bilder-link svg { animation: nicken 3.6s ease-in-out 2s infinite; }
+@keyframes nicken { 0%, 30%, 100% { transform: none; } 13% { transform: translateY(6px); } }
+.bilder-link.ist-vorbei { opacity: 0; pointer-events: none; }
 .galerie__paar { display: contents; }
 .galerie__item { position: relative; margin: 0; }
 .galerie__item img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: cover; background: var(--card); }
 @media (min-width: 901px) { .galerie { display: none; } }
 @media (min-width: 901px) and (max-width: 1180px) { /* schmale Laptops: untereinander */
     .projekt-unten { flex-direction: column; align-items: stretch; gap: 20px; }
-    .bilder-link, .bilder-link + .weiter-rechts { max-width: 100%; }
 }
 
 .projekt-ablauf { position: relative; }
-.scrolly--bilder { position: relative; z-index: 1; }
 .projekt-seite.mit-footer { display: flex; flex-direction: column; }
 .projekt-seite.mit-footer > .site-footer { margin-top: auto; }
-.scrolly--bilder.scrolly--aktiv, .scrolly--bilder.scrolly--aktiv .ist-dran { pointer-events: none; } /* nur das Bild selbst ist anklickbar, nicht der Rand darum */
-.geht-weg > .scrolly--bilder { visibility: hidden; }
+.geht-weg > .sammlung { visibility: hidden; }
 @media (min-width: 901px) {
     .single-projekt .projekt-body { padding: 28px var(--pad) 20px; }
     .single-projekt .site-footer { padding-top: 16px; padding-bottom: 16px; }
@@ -550,45 +541,16 @@ a.info__value:hover { color: var(--fg); }
     .single-projekt .projekt-rechts { gap: 24px; }
     .single-projekt .projekt-text { gap: 14px; }
 }
-.scrolly--bilder .scrolly__szene { background: none; }
-.scrolly--bilder .scrolly__szene::after { content: none; } /* kein Verlauf, hier steht kein Text */
 /* Alle weiteren Bilder auf einer Seite. Mit JavaScript legt main.js sie passend hin (sammlungAnordnen) */
 .sammlung { height: auto; display: flex; flex-wrap: wrap; gap: 12px; padding: 0 var(--pad) 28px; }
 .sammlung__bild { flex: 0 1 auto; height: 40vh; width: auto; max-width: 100%; object-fit: cover; background: var(--card); }
-.sammlung__pfeil { display: none; }
-.scrolly--aktiv .sammlung__pfeil { /* zeigt, dass es weitergeht: Mitte der Seite unter dem Footer, schaukelt mit dem Bild mit */
-    position: absolute;
-    left: 50%;
-    z-index: 5;
-    display: flex;
-    margin-left: -20px;
-    padding: 2px 8px;
-    background: var(--bg);
-    color: var(--accent);
-}
-.sammlung__pfeil.ist-gross { margin-left: -26px; padding: 4px 10px; }
-.sammlung__pfeil.ist-gross svg { width: 32px; height: 32px; }
-.scrolly--aktiv .sammlung { display: block; padding: 0; }
-.scrolly--aktiv .sammlung__bild { position: absolute; max-width: none; pointer-events: auto; will-change: transform, opacity; }
+.ist-aktiv > .sammlung { display: block; position: relative; padding: 0; }
+.ist-aktiv > .sammlung .sammlung__bild { position: absolute; max-width: none; }
+/* Hereinfahren wie am Smartphone: Computer die weiteren Bilder, Smartphone alle Inhalte (main.js setzt .ist-da) */
+.von-unten { opacity: 0; transform: translateY(60px); transition: opacity .8s ease, transform .9s cubic-bezier(.15, .7, .2, 1); }
+.von-unten.ist-da { opacity: 1; transform: none; }
 .projekt-ausklang { display: none; }
 .ist-aktiv > .projekt-ausklang { display: block; }
-
-.next-projekt {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 48px var(--pad) 56px;
-    border-top: 1px solid var(--line);
-}
-.next-projekt:hover { color: var(--fg); }
-.next-projekt__title {
-    font-family: var(--font-title);
-    font-size: clamp(26px, 2.5vw, 40px);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1;
-}
-.next-projekt:hover .next-projekt__title { color: var(--accent); }
 
 /* -> Übergang "Nächstes Projekt": Bild blendet über, alte Texte gehen nach links, neue kommen von rechts.
       Der Browser macht das selbst (View Transitions). Ältere Browser: einfache Variante weiter unten. */
@@ -597,7 +559,6 @@ a.info__value:hover { color: var(--fg); }
 
     .grain { view-transition-name: korn; }
     .site-header { view-transition-name: kopf; }
-    .geht-uebergang .scrolly--bilder .scrolly__buehne { view-transition-name: alt-streifen; } /* erstes Bild, das unten hereinschaut */
 
     /* Bild: gleicher Name auf beiden Seiten = überblenden an Ort */
     .geht-uebergang .projekt-media__img, .geht-uebergang .projekt-media__video,
@@ -626,7 +587,6 @@ a.info__value:hover { color: var(--fg); }
     /* Hintergrund, Linien und Footer wechseln sofort statt überzublenden: so bleibt der Footer ruhig und nichts scheint doppelt auf */
     ::view-transition-old(root) { display: none; }
     ::view-transition-new(root) { animation: none; }
-    ::view-transition-old(alt-streifen) { animation-duration: .35s; }
     ::view-transition-group(projekt-bild),
     ::view-transition-old(projekt-bild),
     ::view-transition-new(projekt-bild) { animation-duration: .9s; animation-timing-function: ease-in-out; }
@@ -652,10 +612,11 @@ a.info__value:hover { color: var(--fg); }
     }
 
     /* Einfache Variante für Browser ohne Seitenübergänge */
-    .geht-weiter .page-intro, .geht-weiter .infobar__inhalt, .geht-weiter .projekt-rechts { animation: text-nach-links .4s cubic-bezier(.5, 0, .8, .4) both; }
+    .geht-weiter .page-intro, .geht-weiter .infobar__inhalt, .geht-weiter .projekt-rechts, .geht-weiter .bilder-link { animation: text-nach-links .4s cubic-bezier(.5, 0, .8, .4) both; }
     .kommt-weiter:not(.mit-uebergang) .page-intro,
     .kommt-weiter:not(.mit-uebergang) .infobar__inhalt,
-    .kommt-weiter:not(.mit-uebergang) .projekt-rechts { animation: text-von-rechts .8s cubic-bezier(.15, .7, .2, 1) .2s both; }
+    .kommt-weiter:not(.mit-uebergang) .projekt-rechts,
+    .kommt-weiter:not(.mit-uebergang) .bilder-link { animation: text-von-rechts .8s cubic-bezier(.15, .7, .2, 1) .2s both; }
     .kommt-weiter:not(.mit-uebergang) .projekt-media { animation: bild-ein .8s ease both; }
 }
 @keyframes text-nach-links { to { transform: translateX(-22vw); opacity: 0; } }
@@ -667,32 +628,6 @@ a.info__value:hover { color: var(--fg); }
 
 /* -> Impressum am Schluss jedes Projekts: nur Smartphone/Tablet (siehe unten), sonst zeigt es der Footer */
 .projekt-impressum { display: none; }
-
-/* -> Entstehung: Grundzustand = Bild und Text pro Schritt. main.js setzt .entstehung--aktiv:
-      Bild klebt links (Handy: oben), die Texte ziehen vorbei. */
-.entstehung { padding: 48px var(--pad) 72px; border-top: 1px solid var(--line); }
-.entstehung__buehne { display: none; }
-.entstehung__schritte { display: grid; gap: 56px; margin: 0; padding: 0; list-style: none; }
-.entstehung__bild { width: 100%; max-width: 900px; height: auto; background: var(--card); }
-.entstehung__text { display: flex; flex-direction: column; gap: 12px; max-width: 460px; margin-top: 16px; }
-.entstehung__titel { margin: 0; font-family: var(--font-title); font-size: clamp(22px, 2.2vw, 32px); font-weight: 800; line-height: 1.1; }
-.entstehung__text .body-text { margin: 0; }
-
-.entstehung--aktiv .entstehung__spalten { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 64px; align-items: start; }
-.entstehung--aktiv .entstehung__buehne {
-    display: block;
-    position: sticky;
-    top: calc(var(--kopf, 86px) + 24px);
-    height: calc(100vh - var(--kopf, 86px) - 64px);
-    height: calc(100 * var(--vh, 1svh) - var(--kopf, 86px) - 64px);
-}
-.entstehung__buehne img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .6s ease; }
-.entstehung__buehne img.ist-da { opacity: 1; }
-.entstehung--aktiv .entstehung__schritte { gap: 0; }
-.entstehung--aktiv .entstehung__schritt { min-height: 100vh; min-height: calc(100 * var(--vh, 1svh)); display: flex; align-items: center; }
-.entstehung--aktiv .entstehung__bild { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* nur noch für Screenreader */
-.entstehung--aktiv .entstehung__text { margin: 0; opacity: .3; transition: opacity .5s ease .25s; } /* Text folgt kurz nach dem Bild */
-.entstehung--aktiv .ist-dran .entstehung__text { opacity: 1; }
 
 /* -> Über mich */
 .about { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; padding: 8px var(--pad) 72px; }
@@ -736,52 +671,6 @@ a.info__value:hover { color: var(--fg); }
 .ds-item .body-text { margin: 0; font-size: 17px; }
 .split .section-title { margin-bottom: 12px; font-size: clamp(22px, 2vw, 30px); font-weight: 800; }
 
-/* -> Kontakt */
-.site-footer__kontakt { display: inline-block; }
-.site-footer__kontakt:hover { color: var(--fg); }
-.kontakt-info { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.kontakt-info__mail { font-family: var(--font-title); font-size: 18px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
-.kontakt-info__link { font-size: 15px; color: var(--muted); }
-.kontakt-info__link:hover, .kontakt-info__mail:hover { color: var(--fg); }
-
-.formular { display: flex; flex-direction: column; gap: 24px; }
-.formular__reihe { display: flex; flex-wrap: wrap; gap: 24px; }
-.formular__reihe .feld { flex: 1 1 220px; }
-.feld { display: flex; flex-direction: column; gap: 8px; }
-.feld__label { font-size: 13px; color: var(--muted); }
-.feld input,
-.feld textarea {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 12px 0;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: transparent;
-    color: var(--fg);
-    font: inherit;
-    font-size: 17px;
-    transition: border-color .2s;
-}
-.feld textarea { resize: vertical; min-height: 140px; }
-.feld input:focus,
-.feld textarea:focus { outline: none; border-bottom-color: var(--accent); }
-.formular__falle { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.formular__senden {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font-family: var(--font-title);
-    font-size: 20px;
-    font-weight: 800;
-    cursor: pointer;
-}
-.formular__senden:hover { color: var(--fg); }
-.formular-meldung { margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.formular-meldung--fehler { padding: 14px 0; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); color: var(--accent); font-size: 15px; }
-
 /* ==========================================================
    Tablet
    ========================================================== */
@@ -799,17 +688,13 @@ a.info__value:hover { color: var(--fg); }
     /* Endlos weiterscrollen: das nächste Projekt hängt main.js direkt unten an */
     .projekt-folge { border-top: 1px solid var(--line); padding-top: 28px; }
     /* Kein Link nötig, das nächste Projekt kommt von selbst (nur als Reserve, falls das Nachladen nicht klappt) */
-    .endlos .weiter-rechts, .endlos .next-projekt { display: none; }
+    .endlos .weiter-rechts { display: none; }
     .endlos .projekt-impressum { display: block; width: max-content; padding: 12px var(--pad) 28px; font-size: 15px; color: var(--muted); }
     .endlos .projekt-unten:not(:has(.galerie)) { display: none; }
     .site-footer { overflow-anchor: none; }
-    .von-unten { opacity: 0; transform: translateY(60px); transition: opacity .8s ease, transform .9s cubic-bezier(.15, .7, .2, 1); }
-    .von-unten.ist-da { opacity: 1; transform: none; }
     .galerie { display: flex; min-width: 0; }
-    .bilder-link, .scrolly--bilder, .ist-aktiv > .projekt-ausklang { display: none; }
+    .bilder-link, .sammlung, .ist-aktiv > .sammlung, .ist-aktiv > .projekt-ausklang { display: none; }
     .projekt-ablauf .projekt-seite { transform: none !important; min-height: 0 !important; }
-    .bilder-link + .weiter-rechts { max-width: 100%; }
-    .weiter-rechts--lang { display: none; } /* auf langen Seiten steht der grosse Link ganz unten */
 }
 
 /* ==========================================================
@@ -855,12 +740,7 @@ a.info__value:hover { color: var(--fg); }
     .page-intro { padding-top: 8px; padding-bottom: 24px; }
     .page-title, .projekt-title { font-size: 8vw; overflow-wrap: anywhere; }
     .projekt-body { gap: 32px; padding-top: 24px; padding-bottom: 24px; }
-    .entstehung { padding-top: 40px; padding-bottom: 40px; }
-    .entstehung--aktiv .entstehung__spalten { display: block; }
-    .entstehung--aktiv .entstehung__buehne { top: var(--kopf, 52px); height: 40vh; height: calc(40 * var(--vh, 1svh)); margin: 0 calc(-1 * var(--pad)); background: var(--bg); z-index: 2; }
-    .entstehung--aktiv .entstehung__schritt { min-height: 75vh; min-height: calc(75 * var(--vh, 1svh)); }
     .about { padding-bottom: 56px; gap: 32px; }
-    .next-projekt { padding: 44px var(--pad) 52px; }
     .projekt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } /* wie die kleinen Bilder auf der Projektseite */
     .site-footer { padding-top: 32px; padding-bottom: 32px; }
     .site-footer__bottom { margin-left: 0; }

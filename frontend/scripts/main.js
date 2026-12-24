@@ -138,16 +138,14 @@ function initScrollName() {
 //    Das letzte Bild wird wieder kleiner und scrollt nach oben weg.
 // -> Alle weiteren Bilder auf einer Seite: probiert Anordnungen durch (nebeneinander, übereinander, gemischt) und nimmt die,
 //    die den Platz am besten füllt, ohne dass einzelne Bilder winzig werden. Die Reihenfolge bleibt.
-//    Gibt zurück, wie viele Pixel über den Bildern frei bleiben.
-function sammlungAnordnen(kasten, hoehe) {
+function sammlungAnordnen(kasten, hoehe, rand) {
     const LUECKE = 12;   // Abstand zwischen den Bildern
-    const UNTEN = 28;    // Abstand zum unteren Fensterrand
     const SCHNITT = 1.1; // so viel darf höchstens abgeschnitten werden, damit es besser aufgeht (1 = nichts)
     const bilder = [...kasten.querySelectorAll('.sammlung__bild')];
     const seite = parseFloat(getComputedStyle(kasten).getPropertyValue('--pad')) || 40;
     const B = kasten.offsetWidth - 2 * seite;
-    const H = hoehe - UNTEN;
-    if (!bilder.length || B <= 0 || H <= 0) return 0;
+    const H = hoehe - 2 * rand;
+    if (!bilder.length || B <= 0 || H <= 0) return;
 
     // Eine Anordnung ist ein Baum: { r: Breite durch Höhe, a, b, neben }, Blätter haben ein Bild
     const paar = (a, b, neben) => ({ a, b, neben, r: neben ? a.r + b.r : 1 / (1 / a.r + 1 / b.r) });
@@ -195,7 +193,6 @@ function sammlungAnordnen(kasten, hoehe) {
     const r = Math.max(beste.r / SCHNITT, Math.min(beste.r * SCHNITT, B / H));
     const b = Math.min(B, H * r);
     const h = b / r;
-    const oben = (H - h) / 2;
     const legen = (k, x, y, bk, hk) => {
         if (k.bild) {
             Object.assign(k.bild.style, { left: x.toFixed(1) + 'px', top: y.toFixed(1) + 'px', width: bk.toFixed(1) + 'px', height: hk.toFixed(1) + 'px' });
@@ -209,59 +206,128 @@ function sammlungAnordnen(kasten, hoehe) {
             legen(k.b, x, y + erste + LUECKE, bk, hk - LUECKE - erste);
         }
     };
-    legen(beste, seite + (B - b) / 2, oben, b, h);
-    return oben;
+    legen(beste, seite + (B - b) / 2, rand + (H - h) / 2, b, h);
 }
 
 // -> Projektseite am Computer: Der Footer gehört zur Projektseite und steht bei jedem Projekt an derselben Stelle im Fenster,
 //    egal wie lang der Text ist und ob es weitere Bilder gibt. In schmalen Fenstern steht er wie sonst ganz am Schluss.
 function initProjektFooter() {
-    const platz = () => (window.innerHeight <= 800 ? 36 : 60); // Pixel unter dem Footer, dort schaut das erste weitere Bild herein
     const seite = document.querySelector('.projekt-seite');
     const footer = document.querySelector('.site-footer');
     if (!seite || !footer || reduceMotion) return;
     const main = document.querySelector('.site-main');
-    const kopfzeile = document.querySelector('.site-header');
     const breit = window.matchMedia('(min-width: 901px)');
+    // "Weitere Bilder" mit Pfeil: Mitte der Seite, direkt über dem Footer
+    const link = seite.querySelector('[data-bilder-link]');
     const setzen = () => {
         if (!breit.matches) {
             if (footer.parentElement === seite) main.after(footer);
             seite.classList.remove('mit-footer');
             seite.style.minHeight = '';
-            seite.style.paddingBottom = '';
             return;
         }
         if (footer.parentElement !== seite) seite.appendChild(footer);
         seite.classList.add('mit-footer');
-        const hoehe = window.innerHeight - kopfzeile.offsetHeight;
-        const inhalt = footer.previousElementSibling.getBoundingClientRect().bottom - seite.getBoundingClientRect().top + footer.offsetHeight;
-        seite.style.minHeight = hoehe + 'px';
-        seite.style.paddingBottom = Math.max(0, Math.min(platz(), Math.floor(hoehe - inhalt))) + 'px'; // bei langem Text weniger
+        // Platz unter dem Menü. Eingeloggt schiebt die WordPress-Leiste alles 32 px nach unten, das ist hier mitgezählt
+        const hoehe = window.innerHeight - Math.round(seite.parentElement.getBoundingClientRect().top + window.scrollY);
+        const oben = seite.getBoundingClientRect().top;
+        let inhalt = footer.previousElementSibling.getBoundingClientRect().bottom - oben;
+        if (link) {
+            if (link.parentElement !== footer) footer.appendChild(link);
+            // Platz schaffen, falls Text, Bild oder "Nächstes Projekt" bis in die Mitte reichen
+            const l = link.getBoundingClientRect();
+            seite.querySelectorAll('.projekt-media, .projekt-text, .weiter-rechts').forEach((x) => {
+                const r = x.getBoundingClientRect();
+                if (r.right > l.left - 16 && r.left < l.right + 16) inhalt = Math.max(inhalt, r.bottom - oben + l.height + 24);
+            });
+        }
+        seite.style.minHeight = Math.ceil(Math.max(hoehe, inhalt + footer.offsetHeight)) + 'px';
     };
     setzen();
     window.addEventListener('resize', setzen);
+    if (document.fonts) document.fonts.ready.then(setzen);
     if ('ResizeObserver' in window) new ResizeObserver(setzen).observe(footer.previousElementSibling); // z. B. wenn die Schrift geladen ist
 }
 
-function initScrolly() {
-    if (reduceMotion) return; // dann stehen die Projekte und Bilder einfach untereinander
-    document.querySelectorAll('[data-scrolly]').forEach((el) => {
-        if (!el.hasAttribute('data-nur-bilder')) { scrollyStarten(el, false); return; }
-        // Weitere Bilder auf der Projektseite: nur am Computer
-        const breit = window.matchMedia('(min-width: 901px)');
-        const los = () => { if (breit.matches) { breit.removeEventListener('change', los); scrollyStarten(el, true); } };
-        breit.addEventListener('change', los);
-        los();
+// -> Weitere Bilder am Computer: eine Seite mit allen Bildern, die ganz normal mitscrollt. Jedes Bild fährt beim Auftauchen
+//    von unten herein und blendet ein, gleich wie am Smartphone (.von-unten in main.css). Danach kommt wieder die Projektseite.
+function initSammlung() {
+    const el = document.querySelector('.sammlung');
+    if (!el || reduceMotion) return; // dann stehen die Bilder einfach untereinander
+    const ablauf = el.parentElement;
+    const seite = ablauf.querySelector('.projekt-seite');
+    const ausklang = ablauf.querySelector('.projekt-ausklang');
+    const link = document.querySelector('[data-bilder-link]');
+    const bilder = [...el.querySelectorAll('.sammlung__bild')];
+    const breit = window.matchMedia('(min-width: 901px)');
+    const LUFT = 60; // Pixel über und unter den Bildern
+    let kopf = 0;
+
+    const messen = () => {
+        if (!breit.matches) return;
+        kopf = Math.round(ablauf.getBoundingClientRect().top + window.scrollY); // Menü, eingeloggt dazu die WordPress-Leiste
+        const hoehe = window.innerHeight - kopf + LUFT;
+        el.style.height = hoehe + 'px';
+        sammlungAnordnen(el, hoehe, LUFT);
+        ausklang.style.height = seite.offsetHeight + 'px'; // Platz, an dem die Projektseite nach den Bildern wieder steht
+    };
+    const wechseln = () => {
+        if (!breit.matches || ablauf.classList.contains('geht-weg')) return;
+        // Wenn nur die Bilder zu sehen sind, wechselt die Projektseite von oben nach unten.
+        // So kommt danach wieder dieselbe Seite, ohne dass es sie doppelt gibt.
+        const unten = el.getBoundingClientRect().top < kopf - LUFT / 2;
+        if (link) link.classList.toggle('ist-vorbei', unten); // darunter kommt dann nichts mehr
+        seite.style.transform = unten ? `translateY(${el.offsetTop + el.offsetHeight}px)` : '';
+    };
+
+    ablauf.classList.add('ist-aktiv');
+    messen();
+    wechseln();
+    window.addEventListener('scroll', wechseln, { passive: true });
+    window.addEventListener('resize', () => { messen(); wechseln(); });
+    if ('ResizeObserver' in window) new ResizeObserver(() => { messen(); wechseln(); }).observe(seite);
+
+    // Hereinfahren: Bilder, die gleichzeitig auftauchen, kommen kurz nacheinander
+    if ('IntersectionObserver' in window) {
+        bilder.forEach((b) => b.classList.add('von-unten'));
+        const beobachter = new IntersectionObserver((e) => {
+            e.filter((x) => x.isIntersecting).forEach((x, i) => {
+                beobachter.unobserve(x.target);
+                x.target.style.transitionDelay = i * 0.12 + 's';
+                x.target.classList.add('ist-da');
+            });
+        }, { rootMargin: '0px 0px -12% 0px' });
+        bilder.forEach((b) => beobachter.observe(b));
+    }
+
+    // Bilder schon vorbereiten, damit beim Hereinfahren nichts fehlt
+    nachDemLaden(() => {
+        if (!breit.matches) return;
+        bilder.forEach((b) => {
+            b.loading = 'eager';
+            if (b.decode) b.decode().catch(() => {});
+        });
+    });
+
+    if (link) link.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + LUFT / 2, behavior: 'smooth' });
     });
 }
 
-function scrollyStarten(el, nurBilder) {
+function initScrolly() {
+    if (reduceMotion) return; // dann stehen die Projekte einfach untereinander
+    const el = document.querySelector('[data-scrolly]');
+    if (el) scrollyStarten(el);
+}
+
+function scrollyStarten(el) {
 
     // -> Hier lässt sich das Gefühl einstellen. Wege in % der Bildschirmhöhe (grösser = langsamer):
     const KLEIN = 0.92;       // so klein ist das erste Bild beim Kommen und das letzte beim Gehen
-    const TEXT = nurBilder ? 0 : 35; // Bild ist da, Text kommt herein
+    const TEXT = 35;          // Bild ist da, Text kommt herein
     const RUHE = 45;          // hier läuft alles nur ganz langsam weiter (Lesezeit)
-    const RUHE_ERSTES = nurBilder ? 45 : 65; // dasselbe beim ersten (stärksten) Projekt
+    const RUHE_ERSTES = 65;   // dasselbe beim ersten (stärksten) Projekt
     const UEBERGANG = 80;     // Wechsel zum nächsten Projekt: Text scrollt weg, Bild blendet über
     const LANGSAM = 0.22;     // Tempo in der Ruhe (0 = steht still, 1 = kein Abbremsen)
     const BREMSWEG = 0.35;    // so weich hält die Bühne an und fährt wieder los (Anteil der Bildhöhe)
@@ -273,8 +339,6 @@ function scrollyStarten(el, nurBilder) {
     const szenen = [...el.querySelectorAll('[data-szene]')].map((link) => ({
         link,
         bild: link.querySelector('.scrolly__bild'),
-        clip: link.querySelector('video'),
-        medien: [...link.querySelectorAll('.scrolly__bild, video')],
         text: link.querySelector('.scrolly__text'),
         farbe: link.style.getPropertyValue('--accent') || seitenfarbe,
         sichtbar: null,
@@ -300,8 +364,6 @@ function scrollyStarten(el, nurBilder) {
         return Math.abs(d) >= b ? 0 : ((d + b) * (d + b)) / (4 * b) - Math.max(0, d);
     };
 
-    const seite = nurBilder ? el.parentElement.querySelector('.projekt-seite') : null;
-    const ausklang = nurBilder ? el.parentElement.querySelector('.projekt-ausklang') : null;
     let kopf = 0;
     let hoehe = 1;
     let strecke = 1;
@@ -318,24 +380,6 @@ function scrollyStarten(el, nurBilder) {
         el.style.setProperty('--kopf', kopf + 'px');
         hoehe = buehne.offsetHeight;
         strecke = el.offsetHeight - hoehe;
-        if (!seite) return;
-        // Das erste Bild schaut unten herein, so weit unter dem Footer Platz ist (siehe initProjektFooter)
-        const schaut = Math.max(0, (parseFloat(seite.style.paddingBottom) || 0) - 8);
-        const frei = sammlungAnordnen(buehne.querySelector('.sammlung'), hoehe);
-        if (pfeil) { // Mitte der Seite, direkt unter dem Footer
-            pfeil.style.top = frei * KLEIN + (hoehe * (1 - KLEIN)) / 2 + 'px';
-            pfeil.classList.toggle('ist-gross', schaut > 40);
-        }
-        el.style.marginTop = -Math.round(schaut + frei * KLEIN + (hoehe * (1 - KLEIN)) / 2) + 'px'; // die Bilder sind am Anfang kleiner, darum etwas mehr
-        ausklang.style.height = seite.offsetHeight + 'px'; // Platz, an dem die Projektseite nach den Bildern wieder steht
-    };
-
-    const clipLaden = (v) => {
-        if (!v || v.src) return;
-        v.muted = true;
-        v.preload = 'auto';
-        v.src = v.dataset.src;
-        v.addEventListener('playing', () => v.classList.add('laeuft'));
     };
 
     const zeichnen = (pos, imBild, oben) => {
@@ -367,7 +411,7 @@ function scrollyStarten(el, nurBilder) {
             // Das Bild gleitet im Rahmen immer ganz leicht weiter, darum steht nie alles still
             const von = s.von - UEBERGANG;
             const fahrt = klemmen((pos - von) / (s.geht + UEBERGANG - von)); // 0 bis 1
-            s.medien.forEach((m) => { m.style.transform = `translate3d(0, ${((0.5 - fahrt) * 6).toFixed(3)}%, 0) scale(${zoom})`; });
+            if (s.bild) s.bild.style.transform = `translate3d(0, ${((0.5 - fahrt) * 6).toFixed(3)}%, 0) scale(${zoom})`;
 
             // Überblenden: das alte Bild liegt oben und wird durchsichtig, das neue ist schon darunter
             s.link.style.opacity = geht ? (1 - weich((u - 0.2) / 0.6)).toFixed(3) : '1';
@@ -388,43 +432,12 @@ function scrollyStarten(el, nurBilder) {
             aktiv = i;
             szenen.forEach((s, k) => s.link.classList.toggle('ist-dran', k === i));
         }
-        szenen.forEach((s, k) => {
-            if (!s.clip) return;
-            if (imBild && Math.abs(k - i) <= 1) clipLaden(s.clip);
-            const soll = imBild && s.sichtbar && (k > 0 || pos >= START - 10);
-            if (soll && s.clip.paused) s.clip.play().catch(() => {});
-            if (!soll && !s.clip.paused) s.clip.pause();
-        });
-
         // Logo und Navigation nehmen die Farbe des Projekts an
         const neu = imBild ? szenen[i].farbe : seitenfarbe;
         if (neu !== farbe) {
             farbe = neu;
             document.body.style.setProperty('--accent', neu);
         }
-    };
-
-    // Weitere Bilder werden beim Hereinkommen wie an einer Schnur nachgezogen: Das erste ist voraus, jedes weitere folgt
-    // etwas später und träger und blendet dabei ein. Sind alle beisammen, bleiben sie zusammen und gehen auch gemeinsam weg.
-    const VERSATZ = 0.6; // so weit hinkt das letzte Bild am Anfang nach (Anteil der Bildhöhe, grösser = stärker)
-    const ZUG = 260;     // so viel träger als das Scrollen ist das letzte Bild (Millisekunden, grösser = stärker)
-    const sammlung = nurBilder ? [...el.querySelectorAll('.sammlung__bild')].map((bild) => ({ bild, ort: null })) : [];
-    const pfeil = nurBilder ? el.querySelector('.sammlung__pfeil') : null;
-    const nachziehen = (pos, dt) => {
-        if (pfeil) pfeil.style.opacity = Math.max(0, 1 - window.scrollY / 160).toFixed(2); // verschwindet beim Scrollen
-        const letztes = sammlung.length - 1;
-        let ruhig = true;
-        sammlung.forEach((b, i) => {
-            if (i === 0) return; // geht direkt mit dem Scrollen mit
-            const spaet = i / letztes; // 0 = erstes Bild, 1 = letztes
-            b.ort = b.ort === null ? pos : b.ort + (pos - b.ort) * (1 - Math.exp(-dt / (60 + ZUG * spaet)));
-            if (Math.abs(pos - b.ort) < 0.05) b.ort = pos; else ruhig = false;
-            const herein = 1 + ((b.ort / laenge) * strecke) / hoehe; // 0 = kommt unten herein, 1 = steht unter dem Menü
-            const da = weich((herein - spaet * 0.35) / 0.85);        // 0 = noch hinten, 1 = am Platz
-            b.bild.style.transform = `translate3d(0, ${(spaet * VERSATZ * (1 - da) * hoehe).toFixed(1)}px, 0)`;
-            b.bild.style.opacity = weich((herein - spaet * 0.35) / 0.6).toFixed(3);
-        });
-        return ruhig;
     };
 
     // Position läuft dem Scrollen ganz leicht nach -> keine Sprünge beim Mausrad
@@ -438,15 +451,8 @@ function scrollyStarten(el, nurBilder) {
         else ort += (ziel - ort) * (1 - Math.exp(-dt / GLATT));
         const fertig = Math.abs(ziel - ort) < 0.05;
         if (fertig) ort = ziel;
-        if (seite && !el.parentElement.classList.contains('geht-weg')) {
-            // Mitten in den Bildern (die Projektseite ist dann nicht zu sehen) wechselt sie von oben nach unten.
-            // So kommt nach dem letzten Bild wieder dieselbe Seite, ohne dass es sie doppelt gibt.
-            const unten = r.top + r.height / 2 < window.innerHeight / 2;
-            seite.style.transform = unten ? `translateY(${el.offsetTop + el.offsetHeight}px)` : '';
-        }
-        const ruhig = nachziehen(ort, dt);
         zeichnen(ort, r.top < window.innerHeight / 2 && r.bottom > window.innerHeight / 2, r.top);
-        laeuft = !fertig || !ruhig;
+        laeuft = !fertig;
         if (laeuft) requestAnimationFrame(schritt);
     };
     const anstossen = () => {
@@ -458,7 +464,6 @@ function scrollyStarten(el, nurBilder) {
 
     el.style.setProperty('--strecke', laenge);
     el.classList.add('scrolly--aktiv');
-    if (nurBilder) el.parentElement.classList.add('ist-aktiv');
     szenen.forEach((s, k) => { s.link.style.zIndex = n - k; }); // früheres Projekt liegt über dem nächsten
     messen();
     anstossen();
@@ -466,100 +471,16 @@ function scrollyStarten(el, nurBilder) {
     window.addEventListener('resize', () => { messen(); anstossen(); });
 
     // Bilder schon vorbereiten, bevor sie gebraucht werden -> kein Hänger beim ersten Erscheinen
-    nachDemLaden(() => el.querySelectorAll('.scrolly__bild, .sammlung__bild').forEach((b) => {
+    nachDemLaden(() => el.querySelectorAll('.scrolly__bild').forEach((b) => {
         b.loading = 'eager';
         if (b.decode) b.decode().catch(() => {});
     }));
-
-    if (nurBilder) {
-        // Die Seite kann später noch höher werden (Schrift geladen usw.)
-        if ('ResizeObserver' in window) new ResizeObserver(() => { messen(); anstossen(); }).observe(seite);
-        // Zeigt ohne Worte, dass es weitergeht: Das erste Bild kommt unten herein und hebt sich ab und zu leicht
-        if (window.scrollY < 10) {
-            const herein = buehne.animate(
-                [{ transform: 'translateY(110px)' }, { transform: 'none' }],
-                { duration: 900, delay: 900, easing: 'cubic-bezier(.15, .7, .2, 1)', fill: 'backwards' },
-            );
-            const heben = buehne.animate(
-                [
-                    { transform: 'none', easing: 'cubic-bezier(.3, 0, .3, 1)' },
-                    { transform: 'translateY(-16px)', offset: 0.13, easing: 'cubic-bezier(.4, 0, .3, 1)' },
-                    { transform: 'none', offset: 0.3 },
-                    { transform: 'none' },
-                ],
-                { duration: 4200, delay: 3200, iterations: Infinity },
-            );
-            const aufhoeren = () => {
-                if (window.scrollY < 10) return;
-                window.removeEventListener('scroll', aufhoeren);
-                const jetzt = getComputedStyle(buehne).transform;
-                herein.cancel();
-                heben.cancel();
-                if (jetzt !== 'none') buehne.animate([{ transform: jetzt }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
-            };
-            window.addEventListener('scroll', aufhoeren, { passive: true });
-        }
-        // Klick auf "Weitere Bilder" oder auf das hereinschauende Bild: zum ersten Bild scrollen
-        const link = seite.querySelector('[data-bilder-link]');
-        el.addEventListener('click', () => { if (link && el.getBoundingClientRect().top > window.innerHeight / 2) link.click(); });
-        if (link) link.addEventListener('click', (e) => {
-            e.preventDefault();
-            window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + (szenen[0].mitte / laenge) * strecke, behavior: 'smooth' });
-        });
-        return;
-    }
 
     // Tastatur: mit Tab zu einem Projekt springen -> an die passende Stelle scrollen
     szenen.forEach((s, k) => s.link.addEventListener('focus', () => {
         if (k === aktiv) return;
         window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - kopf + (s.mitte / laenge) * strecke });
     }));
-}
-
-// -> Projektseite "So ist es entstanden": Bild klebt, jeder Textschritt blendet sein Bild ein
-function initEntstehung(bereich = document) {
-    const el = bereich.querySelector('[data-entstehung]');
-    if (!el || reduceMotion) return; // dann stehen Bild und Text Schritt für Schritt untereinander
-    const buehne = el.querySelector('[data-entstehung-buehne]');
-    const schritte = [...el.querySelectorAll('[data-schritt]')];
-    const kopfzeile = document.querySelector('.site-header');
-    const bilder = schritte.map((s) => {
-        const b = new Image();
-        b.alt = '';
-        b.decoding = 'async';
-        b.src = s.querySelector('img').src;
-        buehne.appendChild(b);
-        return b;
-    });
-    let aktiv = -1;
-    let ticking = false;
-
-    const messen = () => el.style.setProperty('--kopf', (kopfzeile ? kopfzeile.offsetHeight : 0) + 'px');
-    const update = () => {
-        ticking = false;
-        // Lesemarke: Mitte der Fläche, in der die Texte stehen (Handy: unter dem Bild)
-        const b = buehne.getBoundingClientRect();
-        const nebeneinander = schritte[0].getBoundingClientRect().left >= b.right;
-        const oben = nebeneinander ? 0 : Math.max(0, b.bottom);
-        const marke = (oben + window.innerHeight) / 2;
-        let i = 0;
-        schritte.forEach((s, k) => { if (s.getBoundingClientRect().top <= marke) i = k; });
-        if (i === aktiv) return;
-        aktiv = i;
-        schritte.forEach((s, k) => s.classList.toggle('ist-dran', k === i));
-        bilder.forEach((x, k) => x.classList.toggle('ist-da', k === i));
-    };
-    const anfragen = () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(update);
-    };
-
-    el.classList.add('entstehung--aktiv');
-    messen();
-    update();
-    window.addEventListener('scroll', anfragen, { passive: true });
-    window.addEventListener('resize', () => { messen(); anfragen(); });
 }
 
 // -> Smartphone/Tablet: nach dem letzten Bild einfach weiterscrollen, dann kommt das nächste Projekt von unten.
@@ -618,7 +539,6 @@ function initEndlos() {
                 });
             }
             main.appendChild(artikel);
-            initEntstehung(artikel);
             projekte.push({ el: artikel, url: naechste, titel: doc.title, farbe });
             const link = artikel.querySelector('[data-weiter]');
             naechste = link ? link.href : '';
@@ -719,7 +639,7 @@ function initWeiter() {
         if (ablauf && window.innerWidth > 900) {
             const seite = ablauf.querySelector('.projekt-seite');
             if (seite.style.transform) {
-                const bilder = ablauf.querySelector('.scrolly--bilder');
+                const bilder = ablauf.querySelector('.sammlung');
                 const extra = bilder.offsetTop + bilder.offsetHeight;
                 ablauf.classList.add('geht-weg'); // Bilder ausblenden, sonst sieht man sie kurz nochmals
                 seite.style.transform = '';
@@ -1087,7 +1007,7 @@ initScrollName();
 initFilmstreifen();
 initUeberMich();
 initProjektFooter();
+initSammlung();
 initScrolly();
-initEntstehung();
 initEndlos();
 initWeiter();

@@ -38,6 +38,11 @@ add_action(
     100,
 );
 
+// -> Browser-Titel pro Seite (z. B. "Projektname – Andrin Zünd"), Yoast SEO kann ihn später übernehmen
+add_action('after_setup_theme', function () {
+    add_theme_support('title-tag');
+});
+
 // -> SVG-Upload ist absichtlich aus: SVG-Dateien können Schadcode enthalten.
 //    Die eigenen Logos liegen direkt im Theme (frontend/assets/img) und sind davon nicht betroffen.
 
@@ -131,8 +136,6 @@ function block_disabled_design_pages (): void {
         exit;
     }
 }
-
-add_action('admin_init', 'block_disabled_design_pages');
 
 add_action('admin_init', 'block_disabled_design_pages');
 

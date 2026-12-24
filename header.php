@@ -4,7 +4,6 @@
     <meta charset="<?php bloginfo('charset') ?>">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#12100E">
-    <title><?php bloginfo('name') ?></title>
     <script>
         // -> Intro nur beim ersten Besuch oder beim Neuladen zeigen, nicht beim Navigieren innerhalb der Seite.
         //    Wer so weit unten neu lädt, dass der obere Teil nicht mehr sichtbar ist, sieht kein Intro.
@@ -69,9 +68,8 @@
             });
         })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+    <link rel="preload" href="<?= get_template_directory_uri() ?>/frontend/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="<?= get_template_directory_uri() ?>/frontend/assets/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?= get_template_directory_uri() ?>/frontend/styles/main.css?v=<?= filemtime(get_template_directory() . '/frontend/styles/main.css') ?>">
     <?php if (is_singular('projekt')) : // Projektseite erst zeigen, wenn main.js alles hingelegt hat (sonst springt der Footer beim Übergang) ?>
         <script src="<?= get_template_directory_uri() ?>/frontend/scripts/main.js?v=<?= filemtime(get_template_directory() . '/frontend/scripts/main.js') ?>" type="module" blocking="render"></script>
