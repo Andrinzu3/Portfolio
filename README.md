@@ -118,4 +118,3 @@ Wichtig ist auch, immer zu schauen, ob Backend und Frontend gut zusammenarbeiten
 ## Einsatz von KI
 
 Den Code habe ich zum grössten Teil mit Claude (Anthropic) geschrieben. Idee, Logo und alle Entscheidungen zur Gestaltung sind von mir.
----
