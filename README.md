@@ -117,4 +117,4 @@ Wichtig ist auch, immer zu schauen, ob Backend und Frontend gut zusammenarbeiten
 
 ## Einsatz von KI
 
-Ich habe mit Claude (Anthropic) gearbeitet. Claude hat nach meinen Vorgaben den grössten Teil des Codes geschrieben, bei der Fehlersuche geholfen und Texte entworfen, auch dieses README. Idee und Logo sind von mir, die Fotos und Filme stammen aus meinen eigenen Projekten. Ich habe entschieden, wie die Website aussieht und funktioniert, die Varianten getestet, die Inhalte erfasst und alles auf den Server gebracht.
+Den Code habe ich zum grössten Teil mit Claude (Anthropic) geschrieben. Idee, Logo und alle Entscheidungen zur Gestaltung sind von mir.
